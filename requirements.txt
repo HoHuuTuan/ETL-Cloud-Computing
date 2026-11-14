@@ -1,0 +1,9 @@
+pandas>=2.0
+pyarrow>=14.0
+SQLAlchemy>=2.0
+minio>=7.2
+psycopg2-binary>=2.9   # PostgreSQL
+PyMySQL>=1.1           # MySQL
+pytest>=8.0
+PyYAML>=6.0
+jsonschema>=4.18

@@ -1,0 +1,6 @@
+# Mỗi tenant chạy danh sách pipeline riêng. Thêm khách hàng mới = thêm vài dòng ở đây.
+tenants:
+  acme:
+    pipelines: [pipelines/orders_revenue.yaml, pipelines/csv_to_parquet.yaml]
+  globex:
+    pipelines: [pipelines/orders_revenue.yaml]

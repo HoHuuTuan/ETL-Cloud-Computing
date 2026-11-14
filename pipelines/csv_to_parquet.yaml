@@ -1,0 +1,14 @@
+version: 1
+name: csv_to_parquet
+# Ví dụ tối giản: CSV local -> Parquet trong MinIO (không cần DB)
+extract:
+  type: csv
+  params:
+    path: sample_data/{{tenant_id}}_orders.csv
+transform:
+  - type: drop_duplicates
+  - type: cast_types
+    params: {columns: {amount: float}, errors: coerce}
+load:
+  type: parquet_minio
+  params: {bucket: curated, dataset: orders_clean}

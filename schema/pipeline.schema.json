@@ -1,0 +1,871 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://etl-saas.example/schema/pipeline.schema.json",
+  "title": "Pipeline ETL",
+  "description": "Cấu hình một pipeline: 1 extract → n transform (theo thứ tự) → 1 load.",
+  "type": "object",
+  "required": [
+    "extract",
+    "load"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "Phiên bản hợp đồng. Hiện là 1."
+    },
+    "name": {
+      "type": "string",
+      "description": "Tên hiển thị của pipeline."
+    },
+    "extract": {
+      "$ref": "#/$defs/extractorStep"
+    },
+    "transform": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/transformerStep"
+      },
+      "default": []
+    },
+    "load": {
+      "$ref": "#/$defs/loaderStep"
+    }
+  },
+  "$defs": {
+    "extractorStep": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "csv",
+            "json",
+            "sql",
+            "minio"
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "csv"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Đường dẫn file CSV."
+                  },
+                  "sep": {
+                    "type": "string",
+                    "default": ",",
+                    "description": "Ký tự phân tách cột."
+                  },
+                  "encoding": {
+                    "type": "string",
+                    "default": "utf-8"
+                  },
+                  "dtype": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Ép kiểu lúc đọc: {cột: kiểu pandas}."
+                  },
+                  "usecols": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "description": "Chỉ đọc các cột này."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "json"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Đường dẫn file JSON."
+                  },
+                  "lines": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "true nếu là JSON Lines (mỗi dòng một object)."
+                  },
+                  "record_path": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "Khoá (hoặc đường khoá lồng nhau) chứa danh sách bản ghi."
+                  },
+                  "encoding": {
+                    "type": "string",
+                    "default": "utf-8"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "sql"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "vd postgresql+psycopg2://user:pass@host/db hoặc mysql+pymysql://... Dùng ${BIEN_MOI_TRUONG} cho mật khẩu."
+                  },
+                  "query": {
+                    "type": "string",
+                    "pattern": "^\\s*(?i:select|with)\\b",
+                    "description": "Chỉ câu SELECT/WITH. Dùng bind param :ten; luôn có sẵn :tenant_id."
+                  },
+                  "params": {
+                    "type": "object",
+                    "description": "Giá trị cho các bind param bổ sung."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "url",
+                  "query"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "minio"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "bucket": {
+                    "type": "string"
+                  },
+                  "object_name": {
+                    "type": "string",
+                    "description": "Khoá object. Có thể dùng {{tenant_id}}."
+                  },
+                  "format": {
+                    "enum": [
+                      "csv",
+                      "json",
+                      "jsonl",
+                      "parquet"
+                    ],
+                    "description": "Bỏ trống = đoán theo đuôi file."
+                  },
+                  "record_path": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "Chỉ dùng khi format=json."
+                  },
+                  "endpoint": {
+                    "type": "string",
+                    "description": "host:port của MinIO/S3. Bỏ trống = lấy từ biến môi trường MINIO_ENDPOINT."
+                  },
+                  "access_key": {
+                    "type": "string",
+                    "description": "Khuyến nghị dùng ${MINIO_ACCESS_KEY}, không ghi thẳng khoá vào cấu hình."
+                  },
+                  "secret_key": {
+                    "type": "string",
+                    "description": "Khuyến nghị dùng ${MINIO_SECRET_KEY}."
+                  },
+                  "secure": {
+                    "type": "boolean",
+                    "description": "true = HTTPS."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "bucket",
+                  "object_name"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        }
+      ]
+    },
+    "transformerStep": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "cast_types",
+            "handle_nulls",
+            "drop_duplicates",
+            "rename_columns",
+            "filter_rows",
+            "join",
+            "aggregate"
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "cast_types"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {
+                      "enum": [
+                        "int",
+                        "integer",
+                        "float",
+                        "double",
+                        "str",
+                        "string",
+                        "bool",
+                        "boolean",
+                        "datetime",
+                        "timestamp",
+                        "date"
+                      ]
+                    },
+                    "description": "{tên_cột: kiểu}."
+                  },
+                  "errors": {
+                    "enum": [
+                      "raise",
+                      "coerce"
+                    ],
+                    "default": "raise",
+                    "description": "raise = lỗi nếu không ép được; coerce = chuyển thành null."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "columns"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "handle_nulls"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "fill_stat": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "enum": [
+                        "mean",
+                        "median",
+                        "mode",
+                        "min",
+                        "max"
+                      ]
+                    },
+                    "description": "Điền theo thống kê của cột."
+                  },
+                  "fill": {
+                    "type": "object",
+                    "description": "Điền giá trị cố định: {cột: giá_trị}."
+                  },
+                  "drop_subset": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "description": "Xoá dòng bị null ở các cột này."
+                  },
+                  "drop_how": {
+                    "enum": [
+                      "any",
+                      "all"
+                    ],
+                    "default": "any"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "drop_duplicates"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "subset": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "description": "Cột dùng để xác định trùng. Bỏ trống = mọi cột."
+                  },
+                  "keep": {
+                    "enum": [
+                      "first",
+                      "last",
+                      false
+                    ],
+                    "default": "first",
+                    "description": "false = bỏ mọi dòng trùng."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "rename_columns"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "mapping": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "{tên_cũ: tên_mới}."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "mapping"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "filter_rows"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "conditions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "column",
+                        "op"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "column": {
+                          "type": "string"
+                        },
+                        "op": {
+                          "enum": [
+                            "eq",
+                            "ne",
+                            "gt",
+                            "ge",
+                            "lt",
+                            "le",
+                            "in",
+                            "not_in",
+                            "is_null",
+                            "not_null",
+                            "contains"
+                          ]
+                        },
+                        "value": {
+                          "description": "Bắt buộc, trừ is_null / not_null. in / not_in nhận danh sách."
+                        }
+                      },
+                      "allOf": [
+                        {
+                          "if": {
+                            "required": [
+                              "op"
+                            ],
+                            "properties": {
+                              "op": {
+                                "enum": [
+                                  "is_null",
+                                  "not_null"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "required": [
+                              "value"
+                            ]
+                          }
+                        },
+                        {
+                          "if": {
+                            "required": [
+                              "op"
+                            ],
+                            "properties": {
+                              "op": {
+                                "enum": [
+                                  "in",
+                                  "not_in"
+                                ]
+                              }
+                            }
+                          },
+                          "then": {
+                            "properties": {
+                              "value": {
+                                "type": "array"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "conditions"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "join"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "right": {
+                    "$ref": "#/$defs/extractorStep",
+                    "description": "Nguồn bên phải: một bước extractor {type, params}."
+                  },
+                  "on": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "Cột khoá chung. Hoặc dùng left_on + right_on."
+                  },
+                  "left_on": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ]
+                  },
+                  "right_on": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ]
+                  },
+                  "how": {
+                    "enum": [
+                      "left",
+                      "inner",
+                      "right",
+                      "outer"
+                    ],
+                    "default": "left"
+                  },
+                  "suffixes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "default": [
+                      "",
+                      "_right"
+                    ],
+                    "description": "Hậu tố khi trùng tên cột."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "right"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "on"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "left_on",
+                      "right_on"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "aggregate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "group_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "aggs": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "prefixItems": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "enum": [
+                            "sum",
+                            "mean",
+                            "min",
+                            "max",
+                            "count",
+                            "nunique",
+                            "first",
+                            "last",
+                            "median",
+                            "std"
+                          ]
+                        }
+                      ]
+                    },
+                    "description": "{tên_cột_kết_quả: [cột_nguồn, hàm]}."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "group_by",
+                  "aggs"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        }
+      ]
+    },
+    "loaderStep": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "parquet_minio"
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "parquet_minio"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "bucket": {
+                    "type": "string",
+                    "description": "Tự tạo nếu chưa có."
+                  },
+                  "dataset": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+                    "default": "data",
+                    "description": "Tên file (không gồm đuôi). Chỉ chữ, số, _ . -"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_/-]*$",
+                    "default": "",
+                    "description": "Thư mục đứng trước tenant_id."
+                  },
+                  "compression": {
+                    "enum": [
+                      "snappy",
+                      "gzip",
+                      "brotli",
+                      "zstd",
+                      "lz4",
+                      "none"
+                    ],
+                    "default": "snappy"
+                  },
+                  "endpoint": {
+                    "type": "string",
+                    "description": "host:port của MinIO/S3. Bỏ trống = lấy từ biến môi trường MINIO_ENDPOINT."
+                  },
+                  "access_key": {
+                    "type": "string",
+                    "description": "Khuyến nghị dùng ${MINIO_ACCESS_KEY}, không ghi thẳng khoá vào cấu hình."
+                  },
+                  "secret_key": {
+                    "type": "string",
+                    "description": "Khuyến nghị dùng ${MINIO_SECRET_KEY}."
+                  },
+                  "secure": {
+                    "type": "boolean",
+                    "description": "true = HTTPS."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "bucket"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

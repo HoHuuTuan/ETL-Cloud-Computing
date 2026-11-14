@@ -1,0 +1,17 @@
+version: 1
+name: minio_to_parquet
+extract:
+  type: minio
+  params:
+    bucket: raw
+    object_name: customers/{{tenant_id}}.csv
+transform:
+  - type: rename_columns
+    params:
+      mapping:
+        name: customer_name
+load:
+  type: parquet_minio
+  params:
+    bucket: curated
+    dataset: customers_clean

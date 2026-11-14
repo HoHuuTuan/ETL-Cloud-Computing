@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "name": "orders_revenue",
+  "extract": {
+    "type": "sql",
+    "params": {
+      "url": "${SOURCE_DB_URL}",
+      "query": "SELECT order_id, customer_id, amount, status, created_at FROM orders WHERE tenant_id = :tenant_id\n"
+    }
+  },
+  "transform": [
+    {
+      "type": "drop_duplicates",
+      "params": {
+        "subset": [
+          "order_id"
+        ]
+      }
+    },
+    {
+      "type": "cast_types",
+      "params": {
+        "columns": {
+          "order_id": "int",
+          "customer_id": "int",
+          "amount": "float",
+          "created_at": "datetime"
+        }
+      }
+    },
+    {
+      "type": "handle_nulls",
+      "params": {
+        "drop_subset": [
+          "amount"
+        ]
+      }
+    },
+    {
+      "type": "filter_rows",
+      "params": {
+        "conditions": [
+          {
+            "column": "status",
+            "op": "eq",
+            "value": "paid"
+          }
+        ]
+      }
+    },
+    {
+      "type": "join",
+      "params": {
+        "on": "customer_id",
+        "how": "left",
+        "right": {
+          "type": "minio",
+          "params": {
+            "bucket": "raw",
+            "object_name": "customers/{{tenant_id}}.csv"
+          }
+        }
+      }
+    },
+    {
+      "type": "aggregate",
+      "params": {
+        "group_by": [
+          "customer_id",
+          "name"
+        ],
+        "aggs": {
+          "revenue": [
+            "amount",
+            "sum"
+          ],
+          "orders": [
+            "order_id",
+            "count"
+          ]
+        }
+      }
+    },
+    {
+      "type": "rename_columns",
+      "params": {
+        "mapping": {
+          "name": "customer_name"
+        }
+      }
+    }
+  ],
+  "load": {
+    "type": "parquet_minio",
+    "params": {
+      "bucket": "curated",
+      "dataset": "revenue_by_customer"
+    }
+  }
+}

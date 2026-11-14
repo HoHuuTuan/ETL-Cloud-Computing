@@ -1,0 +1,5 @@
+order_id,customer_id,amount,status
+1,10,100.5,paid
+2,11,200,paid
+2,11,200,paid
+3,12,abc,cancelled
