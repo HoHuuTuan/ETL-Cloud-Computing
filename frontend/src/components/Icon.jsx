@@ -1,0 +1,62 @@
+const PATHS = {
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  flow: 'M4 5h5v5H4zM15 14h5v5h-5zM9 7.5h3a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2',
+  users: 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7',
+  history: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 3.5v5h5M12 7.5V12l3 2',
+  box: 'M20 7.5 12 3 4 7.5 12 12l8-4.5zM4 7.5v9L12 21l8-4.5v-9M12 12v9',
+  key: 'M14.5 4a5.5 5.5 0 1 1-4.9 8L4 17.6V20h2.5v-2h2v-2h2l1.1-1.1A5.5 5.5 0 0 1 14.5 4zM16 8h.01',
+  shield: 'M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6L12 3zM8.8 12l2.2 2.2 4.2-4.4',
+  plus: 'M12 5v14M5 12h14',
+  x: 'M17 7 7 17M7 7l10 10',
+  trash: 'M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2l.9-12.5M10 11v5M14 11v5',
+  up: 'M12 18V6M6.5 11.5 12 6l5.5 5.5',
+  down: 'M12 6v12M6.5 12.5 12 18l5.5-5.5',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
+  upload: 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19.5h14',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  alert: 'M12 9.5v4M12 17h.01M10.4 4.3 2.9 17.5A1.8 1.8 0 0 0 4.5 20.2h15a1.8 1.8 0 0 0 1.6-2.7L13.6 4.3a1.8 1.8 0 0 0-3.2 0z',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
+  error: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9l-6 6M9 9l6 6',
+  chevron: 'M9.5 6l6 6-6 6',
+  chevronDown: 'M6 9.5l6 6 6-6',
+  terminal: 'M3.5 5h17v14h-17zM7 9.5l3 2.5-3 2.5M12.5 15H17',
+  file: 'M6 3.5h8l4 4v13H6zM14 3.5v4h4',
+  database: 'M12 8c4.1 0 7.5-1.3 7.5-3S16.1 2 12 2 4.5 3.3 4.5 5s3.4 3 7.5 3zM4.5 5v14c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3',
+  bucket: 'M4 6.5h16l-1.6 13.5H5.6zM4 6.5c0-1.4 3.6-2.5 8-2.5s8 1.1 8 2.5',
+  refresh: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15',
+  external: 'M14 4h6v6M20 4l-8.5 8.5M18 14v6H4V6h6',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.8-4.8',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeOff: 'M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.4 7.6A15.5 15.5 0 0 0 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  type: 'M5 7V5h14v2M12 5v14M9 19h6',
+  fill: 'M4 12h16M4 6h16M4 18h9M17 16v5M14.5 18.5h5',
+  layers: 'M12 4 3 8.5l9 4.5 9-4.5L12 4zM3 13l9 4.5 9-4.5',
+  rename: 'M4 17h4l9.5-9.5a2.1 2.1 0 0 0-3-3L5 14v3zM13 6l3 3',
+  filter: 'M4 5h16l-6 7.5V18l-4 2v-7.5L4 5z',
+  merge: 'M6 4v4a5 5 0 0 0 5 5h8M16 10l3 3-3 3M6 20v-5',
+  sigma: 'M17 5H7l6 7-6 7h10',
+  cube: 'M12 3 4 7.5v9L12 21l8-4.5v-9L12 3zM4 7.5 12 12l8-4.5M12 12v9',
+  hierarchy: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-2h12v2',
+  table: 'M4 5h16v14H4zM4 10h16M10 10v9',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  play: 'M7 5v14l11-7z',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  folder: 'M3.5 6.5h6l2 2h9v10h-17z',
+  server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  formula: 'M10 4H7.5A2.5 2.5 0 0 0 5 6.5V20M3 11h6M13 10l6 8M19 10l-6 8',
+  ruler: 'M4 16 16 4l4 4L8 20zM8 12l2 2M11 9l2 2M14 6l2 2',
+  key2: 'M8 14a4 4 0 1 1 3.5-6H21v3h-2v3h-3v-3h-4.5A4 4 0 0 1 8 14z',
+}
+
+export default function Icon({ name, size = 16, className, strokeWidth = 1.7 }) {
+  return (
+    <svg className={className ? `icon ${className}` : 'icon'} width={size} height={size} viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name] || ''} />
+    </svg>
+  )
+}

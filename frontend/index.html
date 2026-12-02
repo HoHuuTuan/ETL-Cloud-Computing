@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>ETL Console</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // Nếu ứng dụng không khởi động được (thiếu tệp, lỗi import...), hiện lỗi thay vì trang trắng.
+      (function () {
+        function show(msg) {
+          var root = document.getElementById('root')
+          if (!root || root.childElementCount) return
+          root.innerHTML = '<div style="font:14px/1.5 system-ui,sans-serif;max-width:720px;margin:80px auto;padding:20px 24px;border:1px solid #f3cdc9;background:#fcebea;border-radius:6px;color:#1b2129">' +
+            '<strong style="color:#b42318">ETL Console không khởi động được</strong>' +
+            '<pre style="white-space:pre-wrap;font:12.5px/1.5 Consolas,monospace;margin:10px 0">' + String(msg).replace(/</g, '&lt;') + '</pre>' +
+            'Mở DevTools (F12) → Console để xem chi tiết, và xem terminal đang chạy <code>npm run dev</code>.</div>'
+        }
+        window.addEventListener('error', function (e) { show(e.message || (e.target && e.target.src ? 'Không tải được ' + e.target.src : 'Lỗi không xác định')) }, true)
+        window.addEventListener('unhandledrejection', function (e) { show(e.reason && e.reason.message || e.reason) })
+        window.addEventListener('load', function () { setTimeout(function () { show('Ứng dụng chưa hiển thị sau khi tải trang.') }, 4000) })
+      })()
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
