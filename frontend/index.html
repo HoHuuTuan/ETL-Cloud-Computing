@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>ETL Console</title>
+    <title>ETL Studio</title>
   </head>
   <body>
     <div id="root"></div>
@@ -15,7 +15,7 @@
           var root = document.getElementById('root')
           if (!root || root.childElementCount) return
           root.innerHTML = '<div style="font:14px/1.5 system-ui,sans-serif;max-width:720px;margin:80px auto;padding:20px 24px;border:1px solid #f3cdc9;background:#fcebea;border-radius:6px;color:#1b2129">' +
-            '<strong style="color:#b42318">ETL Console không khởi động được</strong>' +
+            '<strong style="color:#b42318">ETL Studio không khởi động được</strong>' +
             '<pre style="white-space:pre-wrap;font:12.5px/1.5 Consolas,monospace;margin:10px 0">' + String(msg).replace(/</g, '&lt;') + '</pre>' +
             'Mở DevTools (F12) → Console để xem chi tiết, và xem terminal đang chạy <code>npm run dev</code>.</div>'
         }

@@ -1,202 +1,151 @@
+import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react'
+import { clone, uid } from './util'
+import { deleteBlob, getBlob } from './filestore'
+import { parseFile } from './parse'
+import { isExcel, parseExcel } from './excel'
+import { autoClean } from './autoclean'
 
-import { createContext, useContext, useEffect, useMemo, useReducer } from 'react'
-import { repoPipelines, repoTenants, repoEnv } from './repo'
-import { parseConfigText } from './yamlio'
-import { analyzePipeline } from './analysis'
-import { checkEnvAgainstCompose } from './envcheck'
-import { baseName, clone, stableStringify, uid } from './util'
-import { seedJobs, seedModel } from './model'
+const KEY = 'etl-studio.v3'
 
-const STORAGE_KEY = 'etl-console.workspace.v1'
-const VERSION = 2
+const defaultDb = () => ({ engine: 'postgresql', host: 'localhost', port: '5432', database: '', user: '', password: '', ssl: false, mode: 'table', table: '', query: '' })
 
-function pipelineFromRepo({ file, text }) {
-  const { config, error } = parseConfigText(text)
+export function newFlow(name = 'Luồng mới') {
   return {
-    id: baseName(file),
-    file,
-    config: config || {},
-    repo: config ? clone(config) : null,
-    parseError: error || null,
-    updatedAt: null,
+    id: uid('f'),
+    name,
+    source: { kind: 'file', datasetId: null, db: defaultDb() },
+    steps: [],
+    output: {
+      kind: 'file',
+      file: { format: 'csv', name: '', sep: ',', bom: true },
+      db: { ...defaultDb(), mode: 'append', table: '' },
+    },
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   }
 }
 
-export function seedWorkspace() {
-  const pipelines = repoPipelines.map(pipelineFromRepo)
-  return {
-    version: VERSION,
-    pipelines,
-    tenants: clone(repoTenants),
-    model: seedModel(pipelines, repoTenants),
-    jobs: seedJobs(),
-    env: clone(repoEnv),
-    runs: [],
-    imports: [],
-    prefs: { shell: 'bash' },
-    seededAt: new Date().toISOString(),
-  }
+/** Luồng lưu từ bản cũ có thể còn dùng lưu trữ đối tượng (đã bỏ): chuyển về tệp. */
+function dropStorage(flow) {
+  const clean = ({ storage, ...rest }) => ({ ...rest, kind: rest.kind === 'storage' ? 'file' : rest.kind })
+  return { ...flow, source: clean(flow.source), output: clean(flow.output) }
 }
 
-function load() {
+function initial() {
   try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY))
-    if (s && (s.version === 1 || s.version === VERSION) && Array.isArray(s.pipelines)) {
-      const seed = seedWorkspace()
-      return { ...seed, ...s, version: VERSION, model: s.model || seed.model, jobs: s.jobs || seed.jobs }
-    }
-  } catch { /* hỏng -> khởi tạo lại */ }
-  return seedWorkspace()
+    const s = JSON.parse(localStorage.getItem(KEY))
+    if (s && Array.isArray(s.flows) && s.flows.length) return { ...s, flows: s.flows.map(dropStorage) }
+  } catch { /* bỏ qua */ }
+  const f = newFlow()
+  return { flows: [f], currentId: f.id, datasets: [] }
 }
 
-export function uniquePipelineId(pipelines, base) {
-  const ids = new Set(pipelines.map((p) => p.id))
-  if (base && !ids.has(base)) return base
-  let i = 2
-  while (ids.has(`${base}_${i}`)) i++
-  return base ? `${base}_${i}` : uid('p')
+/** Không lưu mật khẩu / khoá bí mật xuống trình duyệt. */
+function sanitize(state) {
+  const s = clone(state)
+  for (const f of s.flows) {
+    f.source.db.password = ''
+    f.output.db.password = ''
+  }
+  return s
 }
-
-const now = () => new Date().toISOString()
 
 function reducer(s, a) {
   switch (a.type) {
-    case 'pipeline/add':
-      return { ...s, pipelines: [...s.pipelines, a.pipeline] }
-    case 'pipeline/update':
-      return { ...s, pipelines: s.pipelines.map((p) => (p.id === a.id ? { ...p, config: a.config, parseError: null, updatedAt: now() } : p)) }
-    case 'pipeline/rename': {
-      const old = s.pipelines.find((p) => p.id === a.id)?.file
-      if (!old || old === a.file) return s
-      return {
-        ...s,
-        pipelines: s.pipelines.map((p) => (p.id === a.id ? { ...p, file: a.file, updatedAt: now() } : p)),
-        tenants: s.tenants.map((t) => ({ ...t, pipelines: t.pipelines.map((f) => (f === old ? a.file : f)) })),
-      }
+    case 'flow/add': return { ...s, flows: [...s.flows, a.flow], currentId: a.flow.id }
+    case 'flow/select': return { ...s, currentId: a.id }
+    case 'flow/update': return { ...s, flows: s.flows.map((f) => (f.id === a.flow.id ? { ...a.flow, updatedAt: new Date().toISOString() } : f)) }
+    case 'flow/delete': {
+      const flows = s.flows.filter((f) => f.id !== a.id)
+      if (!flows.length) flows.push(newFlow())
+      return { ...s, flows, currentId: s.currentId === a.id ? flows[0].id : s.currentId }
     }
-    case 'pipeline/delete': {
-      const f = s.pipelines.find((p) => p.id === a.id)?.file
-      return {
-        ...s,
-        pipelines: s.pipelines.filter((p) => p.id !== a.id),
-        tenants: s.tenants.map((t) => ({ ...t, pipelines: t.pipelines.filter((x) => x !== f) })),
-      }
+    case 'dataset/add': return { ...s, datasets: [...s.datasets, a.dataset] }
+    case 'dataset/update': return { ...s, datasets: s.datasets.map((d) => (d.id === a.dataset.id ? a.dataset : d)) }
+    case 'dataset/delete': return {
+      ...s,
+      datasets: s.datasets.filter((d) => d.id !== a.id),
+      flows: s.flows.map((f) => (f.source.datasetId === a.id ? { ...f, source: { ...f.source, datasetId: null } } : f)),
     }
-    case 'pipeline/revert':
-      return { ...s, pipelines: s.pipelines.map((p) => (p.id === a.id && p.repo ? { ...p, config: clone(p.repo), updatedAt: now() } : p)) }
-    case 'pipeline/reloadFromRepo': {
-      const src = repoPipelines.find((r) => r.file === a.file)
-      if (!src) return s
-      const fresh = pipelineFromRepo(src)
-      const exists = s.pipelines.find((p) => p.file === a.file)
-      if (!exists) return { ...s, pipelines: [...s.pipelines, { ...fresh, id: uniquePipelineId(s.pipelines, fresh.id) }] }
-      return { ...s, pipelines: s.pipelines.map((p) => (p.file === a.file ? { ...fresh, id: p.id } : p)) }
-    }
-    case 'tenant/add':
-      if (s.tenants.some((t) => t.id === a.id)) return s
-      return { ...s, tenants: [...s.tenants, { id: a.id, pipelines: a.pipelines || [] }] }
-    case 'tenant/delete':
-      return { ...s, tenants: s.tenants.filter((t) => t.id !== a.id) }
-    case 'tenant/toggle':
-      return {
-        ...s,
-        tenants: s.tenants.map((t) => (t.id !== a.id ? t : {
-          ...t,
-          pipelines: t.pipelines.includes(a.file) ? t.pipelines.filter((f) => f !== a.file) : [...t.pipelines, a.file],
-        })),
-      }
-    case 'tenant/move':
-      return {
-        ...s,
-        tenants: s.tenants.map((t) => {
-          if (t.id !== a.id) return t
-          const list = [...t.pipelines]
-          const j = a.index + a.delta
-          if (j < 0 || j >= list.length) return t
-          ;[list[a.index], list[j]] = [list[j], list[a.index]]
-          return { ...t, pipelines: list }
-        }),
-      }
-    case 'tenant/replaceAll':
-      return { ...s, tenants: a.tenants }
-    case 'model/set':
-      return { ...s, model: a.model }
-    case 'jobs/set':
-      return { ...s, jobs: a.jobs }
-    case 'env/set':
-      return { ...s, env: a.env }
-    case 'runs/import':
-      return {
-        ...s,
-        runs: [...a.runs.map((r) => ({ ...r, id: uid('r'), batch: a.batch })), ...s.runs],
-        imports: [{ id: a.batch, name: a.name, at: now(), count: a.runs.length }, ...s.imports],
-      }
-    case 'runs/removeBatch':
-      return { ...s, runs: s.runs.filter((r) => r.batch !== a.batch), imports: s.imports.filter((i) => i.id !== a.batch) }
-    case 'runs/clear':
-      return { ...s, runs: [], imports: [] }
-    case 'prefs/set':
-      return { ...s, prefs: { ...s.prefs, ...a.prefs } }
-    case 'workspace/reset':
-      return seedWorkspace()
-    case 'workspace/replace':
-      return { ...seedWorkspace(), ...a.workspace }
-    default:
-      return s
+    default: return s
   }
 }
 
 const Ctx = createContext(null)
 
-export function WorkspaceProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, undefined, load)
-
+export function StoreProvider({ children }) {
+  const [state, dispatch] = useReducer(reducer, undefined, initial)
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch { /* hết dung lượng */ }
+    try { localStorage.setItem(KEY, JSON.stringify(sanitize(state))) } catch { /* đầy bộ nhớ */ }
   }, [state])
-
-  const analysis = useMemo(
-    () => Object.fromEntries(state.pipelines.map((p) => [p.id, analyzePipeline(p)])),
-    [state.pipelines],
-  )
-  const envIssues = useMemo(() => checkEnvAgainstCompose(state.env), [state.env])
-
-  const repoDrift = useMemo(() => repoPipelines.flatMap((r) => {
-    const fresh = parseConfigText(r.text).config
-    const p = state.pipelines.find((x) => x.file === r.file)
-    if (!p) return [{ file: r.file, kind: 'new' }]
-    if (fresh && p.repo && stableStringify(fresh) !== stableStringify(p.repo)) return [{ file: r.file, kind: 'changed' }]
-    return []
-  }), [state.pipelines])
-
-  const value = useMemo(() => ({ state, dispatch, analysis, envIssues, repoDrift }), [state, analysis, envIssues, repoDrift])
+  const value = useMemo(() => ({ state, dispatch }), [state])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
-export function useWorkspace() {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useWorkspace phải nằm trong WorkspaceProvider')
-  return v
+export function useStore() {
+  return useContext(Ctx)
 }
 
-export const WORKSPACE_KEY = STORAGE_KEY
-
-export function useModel() {
-  const { state, dispatch } = useWorkspace()
+/** [flow, update(mutator)] cho luồng đang mở. */
+export function useFlow() {
+  const { state, dispatch } = useStore()
+  const flow = state.flows.find((f) => f.id === state.currentId) || state.flows[0]
   const update = (mutate) => {
-    const next = clone(state.model)
+    const next = clone(flow)
     mutate(next)
-    dispatch({ type: 'model/set', model: next })
+    dispatch({ type: 'flow/update', flow: next })
   }
-  return [state.model, update]
+  return [flow, update]
 }
 
-export function useJobs() {
-  const { state, dispatch } = useWorkspace()
-  const update = (mutate) => {
-    const next = clone(state.jobs)
-    mutate(next)
-    dispatch({ type: 'jobs/set', jobs: next })
-  }
-  return [state.jobs, update]
+export async function removeDataset(dispatch, id) {
+  await deleteBlob(id).catch(() => {})
+  dispatch({ type: 'dataset/delete', id })
+}
+
+// ---------- nạp & đọc dữ liệu ----------
+const cache = new Map()
+
+async function loadTable(ds) {
+  const key = `${ds.id}|${JSON.stringify(ds.options || {})}`
+  if (cache.has(key)) return cache.get(key)
+  const p = (async () => {
+    const blob = await getBlob(ds.id)
+    if (!blob) throw new Error('Không còn nội dung tệp trong trình duyệt. Hãy nhập lại tệp.')
+    const buf = await blob.arrayBuffer()
+    return isExcel(buf) ? parseExcel(buf, ds.options) : parseFile(buf, ds.name, ds.options)
+  })()
+  cache.set(key, p)
+  p.catch(() => cache.delete(key))
+  return p
+}
+
+/** Đọc nhiều bộ dữ liệu: { [id]: { status, table, error, format, sep } } */
+export function useTables(ids) {
+  const { state } = useStore()
+  const list = ids.filter(Boolean).map((id) => state.datasets.find((d) => d.id === id)).filter(Boolean)
+  const sig = list.map((d) => `${d.id}|${JSON.stringify(d.options || {})}`).join(';')
+  const [res, setRes] = useState({})
+  useEffect(() => {
+    let alive = true
+    setRes((r) => Object.fromEntries(list.map((d) => [d.id, r[d.id]?.sig === sig ? r[d.id] : { status: 'loading' }])))
+    list.forEach((d) => {
+      loadTable(d).then(
+        (out) => alive && setRes((r) => ({ ...r, [d.id]: { status: 'ready', sig, ...out } })),
+        (e) => alive && setRes((r) => ({ ...r, [d.id]: { status: 'error', sig, error: e.message } })),
+      )
+    })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig])
+  return res
+}
+
+/** Dữ liệu nguồn + kết quả làm sạch tự động của luồng. */
+export function usePipeline(flow) {
+  const srcId = flow.source.kind === 'file' ? flow.source.datasetId : null
+  const tables = useTables([srcId])
+  const source = srcId ? tables[srcId] || { status: 'loading' } : { status: flow.source.kind === 'file' ? 'empty' : 'remote' }
+  const run = useMemo(() => (source.status === 'ready' ? autoClean(source.table) : null), [source])
+  return { source, run, tables }
 }
