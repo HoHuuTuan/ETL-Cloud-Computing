@@ -45,6 +45,23 @@
 | `url` | chuỗi | có |  | vd postgresql+psycopg2://user:pass@host/db hoặc mysql+pymysql://... Dùng ${BIEN_MOI_TRUONG} cho mật khẩu. |
 | `query` | chuỗi | có |  | Chỉ câu SELECT/WITH. Dùng bind param :ten; luôn có sẵn :tenant_id. |
 | `params` | object |  |  | Giá trị cho các bind param bổ sung. |
+| `connect_timeout` | integer |  | `10` | Số giây chờ kết nối tới DB từ xa. |
+
+### `api` – Đọc từ REST API (JSON)
+
+| Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `url` | chuỗi | có |  | Địa chỉ API (http/https). Địa chỉ nội bộ bị chặn để tránh SSRF. |
+| `method` | `GET` \| `POST` |  | `'GET'` |  |
+| `headers` | object |  |  | Header, vd {"Authorization": "Bearer ${API_TOKEN}"}. Token lấy từ biến môi trường. |
+| `params` | object |  |  | Query string. |
+| `body` | any |  |  | Thân JSON (khi method=POST). |
+| `record_path` | chuỗi |  |  | Khoá (dạng a.b.c) chứa danh sách bản ghi trong phản hồi. |
+| `pagination` | object |  |  |  |
+| `max_pages` | integer |  | `100` | Giới hạn số trang để chống vòng lặp vô hạn. |
+| `timeout` | number |  | `30` |  |
+| `max_retries` | integer |  | `3` | Thử lại khi 429/5xx/lỗi mạng. |
+| `backoff` | number |  | `1.0` | Giây chờ ban đầu, nhân đôi mỗi lần. |
 
 ### `minio` – Đọc 1 object từ MinIO/S3
 
@@ -67,6 +84,17 @@
 |---|---|---|---|---|
 | `columns` | object | có |  | {tên_cột: kiểu}. |
 | `errors` | `raise` \| `coerce` |  | `'raise'` | raise = lỗi nếu không ép được; coerce = chuyển thành null. |
+| `na_values` | danh sách chuỗi |  |  | Ký hiệu thiếu ('N/A', 'null'...) thành ô trống, kèm bỏ khoảng trắng thừa, làm trước khi ép kiểu. |
+| `decimal_comma_columns` | danh sách chuỗi |  |  | Cột số dạng 1.234,5 (dấu phẩy thập phân), đổi thành 1234.5 trước khi ép kiểu. |
+| `day_first_columns` | danh sách chuỗi |  |  | Cột ngày dạng 29/11/2026 (ngày trước, tháng sau), đổi thành 2026-11-29 trước khi ép kiểu. |
+
+### `normalize_values` – Chuẩn hoá giá trị văn bản
+
+| Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `strip_whitespace` | true/false |  | `true` | Bỏ khoảng trắng thừa ở đầu, cuối và giữa. |
+| `na_values` | danh sách chuỗi |  |  | Ký hiệu thiếu ('N/A', 'null'...) thành ô trống. |
+| `drop_empty_columns` | danh sách chuỗi |  |  | Bỏ các cột này nếu sau khi làm sạch không còn giá trị nào. |
 
 ### `handle_nulls` – Xử lý giá trị thiếu (thứ tự: fill_stat → fill → drop)
 
@@ -114,7 +142,11 @@ Ràng buộc thêm: cần `on`, **hoặc** cả `left_on` và `right_on`.
 | Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |---|---|---|---|---|
 | `group_by` | danh sách chuỗi | có |  |  |
+| `salt_column` | chuỗi |  |  | High-cardinality salt column for splitting hot keys during distributed aggregation. |
+| `buckets` | integer |  |  | Number of hash buckets; required when salt_column is set. |
 | `aggs` | object | có |  | {tên_cột_kết_quả: [cột_nguồn, hàm]}. |
+
+Ràng buộc thêm: cần `on`, **hoặc** cả `left_on` và `right_on`.
 
 ## Load (`load.type`)
 
@@ -126,6 +158,8 @@ Ràng buộc thêm: cần `on`, **hoặc** cả `left_on` và `right_on`.
 | `dataset` | chuỗi |  | `'data'` | Tên file (không gồm đuôi). Chỉ chữ, số, _ . - |
 | `prefix` | chuỗi |  | `''` | Thư mục đứng trước tenant_id. |
 | `compression` | `snappy` \| `gzip` \| `brotli` \| `zstd` \| `lz4` \| `none` |  | `'snappy'` |  |
+| `partition_by` | chuỗi hoặc danh sách chuỗi |  | `[]` | Cột phân vùng Hive, ví dụ partition_by gồm event_date. |
+| `max_rows_per_file` | integer |  |  | Giới hạn số dòng mỗi file Parquet để tránh file quá lớn. |
 | `endpoint` | chuỗi |  |  | host:port của MinIO/S3. Bỏ trống = lấy từ biến môi trường MINIO_ENDPOINT. |
 | `access_key` | chuỗi |  |  | Khuyến nghị dùng ${MINIO_ACCESS_KEY}, không ghi thẳng khoá vào cấu hình. |
 | `secret_key` | chuỗi |  |  | Khuyến nghị dùng ${MINIO_SECRET_KEY}. |

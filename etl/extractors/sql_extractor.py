@@ -13,6 +13,7 @@ class SqlExtractor(Extractor):
       url    : 'postgresql+psycopg2://u:p@host/db' | 'mysql+pymysql://u:p@host/db'
       query  : câu SELECT, dùng bind param (:ten). Luôn có sẵn :tenant_id.
       params : dict bind bổ sung
+      connect_timeout : giây chờ kết nối (mặc định 10) – tránh treo worker khi DB từ xa không phản hồi
       engine : (tuỳ chọn) engine dựng sẵn
     """
 
@@ -28,7 +29,10 @@ class SqlExtractor(Extractor):
         engine = self.params.get("engine")
         own = engine is None
         if own:
-            engine = create_engine(self.params["url"])
+            url = self.params["url"]
+            # sqlite (dùng khi test) không có connect_timeout; PostgreSQL/MySQL đều nhận tham số này
+            args = {} if url.startswith("sqlite") else {"connect_timeout": int(self.params.get("connect_timeout", 10))}
+            engine = create_engine(url, pool_pre_ping=True, connect_args=args)
         try:
             bind = {"tenant_id": ctx.tenant_id, **self.params.get("params", {})}
             with engine.connect() as conn:

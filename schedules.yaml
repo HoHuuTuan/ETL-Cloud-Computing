@@ -1,0 +1,14 @@
+# Lịch chạy pipeline cho Airflow/Prefect (xem etl/scheduler/). Mỗi mục: một pipeline của một tenant.
+# cron theo múi giờ UTC. Lịch chỉ ĐẨY JOB vào hàng đợi; worker mới là nơi chạy ETL.
+schedules:
+  - id: acme_orders_daily
+    tenant: acme
+    pipeline: pipelines/orders_revenue.yaml
+    cron: "0 1 * * *"          # 01:00 UTC mỗi ngày
+    max_attempts: 5
+    timeout_seconds: 3600
+    description: Doanh thu theo khách hàng của acme
+  - id: globex_orders_daily
+    tenant: globex
+    pipeline: pipelines/orders_revenue.yaml
+    cron: "30 1 * * *"

@@ -45,6 +45,21 @@ def test_tenants_are_isolated(minio, orders):
     assert keys == {"a/2026/11/07/data.parquet", "b/2026/11/07/data.parquet"}
 
 
+def test_partitioned_output_and_max_rows_per_file(minio, ctx):
+    df = pd.DataFrame({"region": ["north", "north", "north", "south", "south"],
+                       "value": [1, 2, 3, 4, 5]})
+    uri = mk(bucket="partitioned", dataset="events", partition_by=["region"],
+             max_rows_per_file=2, client=minio).load(df, ctx)
+    keys = sorted(key for bucket, key in minio.objects if bucket == "partitioned")
+    assert uri == "s3://partitioned/acme/2026/11/07/events/"
+    assert keys == [
+        "acme/2026/11/07/events/region=north/part-00000-00000.parquet",
+        "acme/2026/11/07/events/region=north/part-00000-00001.parquet",
+        "acme/2026/11/07/events/region=south/part-00001-00000.parquet",
+    ]
+    assert all(len(pd.read_parquet(BytesIO(minio.objects[("partitioned", key)]))) <= 2 for key in keys)
+
+
 def test_requires_bucket():
     with pytest.raises(ValueError):
         mk()

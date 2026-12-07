@@ -3,7 +3,7 @@
  * (dùng chính các module của backend: rename_columns, cast_types, handle_nulls, drop_duplicates),
  * người dùng không phải chọn gì.
  */
-import { applyStep, cleanText, fromDayFirst, isNull, parseDate, StepError, TYPE_LABEL } from './engine'
+import { applyStep, cleanText, fromDayFirst, fromDecimalComma, isNull, parseDate, StepError, TYPE_LABEL } from './engine'
 
 // Các chuỗi pandas coi là giá trị thiếu khi đọc tệp
 export const NULL_TOKENS = ['#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NaN', '-nan', '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null']
@@ -41,42 +41,28 @@ const DMY_RE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})( \d{1,2}:\d{2}(:\d{2})?)?$/
 function planNormalize(t) {
   const tokens = new Set(NULL_TOKENS)
   let trimmed = 0, nulled = 0
-  const emptyCols = [], decimalComma = [], dayFirst = []
+  const emptyCols = []
   for (const c of t.columns) {
-    const vals = []
+    let kept = 0
     for (const r of t.rows) {
       const v = r[c.name]
-      if (typeof v !== 'string') { if (!isNull(v)) vals.push(v); continue }
+      if (typeof v !== 'string') { if (!isNull(v)) kept++; continue }
       const s = cleanText(v, tokens)
       if (s === null) nulled++
-      else { if (s !== v) trimmed++; vals.push(s) }
+      else { if (s !== v) trimmed++; kept++ }
     }
-    if (!vals.length) { if (t.rows.length) emptyCols.push(c.name); continue }
-    if (!vals.every((v) => typeof v === 'string')) continue
-    // Dấu phẩy thập phân: chỉ khi có ít nhất một giá trị chắc chắn là kiểu Việt Nam
-    if (vals.every((v) => VN_NUM_RE.test(v)) && vals.some((v) => /,\d{1,2}$|,\d{4,}$|\.\d{3}(\.\d{3})*,|^\d{1,3}(\.\d{3}){2,}$/.test(v))) {
-      decimalComma.push(c.name)
-      continue
-    }
-    // Ngày dạng ngày/tháng/năm (trừ khi dữ liệu rõ ràng là tháng/ngày)
-    const m = vals.map((v) => v.match(DMY_RE))
-    if (m.every(Boolean)) {
-      const firstBig = m.some((x) => +x[1] > 12), secondBig = m.some((x) => +x[2] > 12)
-      if (!(secondBig && !firstBig) && vals.every((v) => !Number.isNaN(parseDate(fromDayFirst(v))))) dayFirst.push(c.name)
-    }
+    if (!kept && t.rows.length) emptyCols.push(c.name)
   }
   const nulledText = t.rows.length ? nulled - emptyCols.reduce((a, c) => a + t.rows.filter((r) => typeof r[c] === 'string').length, 0) : 0
   const lines = []
   if (trimmed) lines.push(`Bỏ khoảng trắng thừa ở ${fmt(trimmed)} ô`)
   if (nulledText > 0) lines.push(`${fmt(nulledText)} ô ghi "N/A", "null"… được coi là ô trống`)
-  if (decimalComma.length) lines.push(`Đổi số dạng 1.234,5 sang 1234.5: ${decimalComma.join(', ')}`)
-  if (dayFirst.length) lines.push(`Đổi ngày dạng 29/11/2026 sang 2026-11-29: ${dayFirst.join(', ')}`)
   if (emptyCols.length) lines.push(`Bỏ ${emptyCols.length} cột không có dữ liệu: ${emptyCols.join(', ')}`)
-  const any = trimmed || nulled || emptyCols.length || decimalComma.length || dayFirst.length
+  const any = trimmed || nulled || emptyCols.length
   return {
-    step: any ? { type: 'normalize_values', params: { trim: true, nullTokens: NULL_TOKENS, dropColumns: emptyCols, decimalComma, dayFirst } } : null,
+    step: any ? { type: 'normalize_values', params: { trim: true, nullTokens: NULL_TOKENS, dropColumns: emptyCols } } : null,
     lines,
-    highlight: [...decimalComma, ...dayFirst],
+    highlight: [],
   }
 }
 
@@ -113,18 +99,51 @@ function detectType(values) {
   return null
 }
 
+/** Giá trị văn bản sau khi bỏ khoảng trắng và ký hiệu thiếu (chỉ để nhận diện, không đổi bảng). */
+function peekValues(t, name, tokens) {
+  const out = []
+  for (const r of t.rows) {
+    const v = r[name]
+    if (typeof v !== 'string') { if (!isNull(v)) out.push(v); continue }
+    const s = cleanText(v, tokens)
+    if (s !== null) out.push(s)
+  }
+  return out
+}
+
 function planCast(t) {
+  const tokens = new Set(NULL_TOKENS)
   const columns = []
+  const lines = []
   for (const c of t.columns) {
     if (c.type !== 'string') continue
-    const v = nonNull(t, c.name)
-    if (!v.length) continue
-    const type = detectType(v)
-    if (type) columns.push({ column: c.name, type })
+    const v = peekValues(t, c.name, tokens)
+    if (!v.length || !v.every((x) => typeof x === 'string')) continue
+    // Số kiểu Việt Nam 1.234,5 (dấu phẩy thập phân) và ngày 29/11/2026 (ngày trước, tháng sau)
+    let hint = null
+    let probe = v
+    if (v.every((x) => VN_NUM_RE.test(x)) && v.some((x) => /,\d{1,2}$|,\d{4,}$|\.\d{3}(\.\d{3})*,|^\d{1,3}(\.\d{3}){2,}$/.test(x))) {
+      hint = 'decimalComma'
+      probe = v.map(fromDecimalComma)
+    } else {
+      const m = v.map((x) => x.match(DMY_RE))
+      if (m.every(Boolean)) {
+        const firstBig = m.some((x) => +x[1] > 12), secondBig = m.some((x) => +x[2] > 12)
+        if (!(secondBig && !firstBig) && v.every((x) => !Number.isNaN(parseDate(fromDayFirst(x))))) {
+          hint = 'dayFirst'
+          probe = v.map(fromDayFirst)
+        }
+      }
+    }
+    const type = detectType(probe)
+    if (!type) continue
+    columns.push({ column: c.name, type, ...(hint ? { [hint]: true } : {}) })
+    const note = hint === 'decimalComma' ? ' (số dạng 1.234,5)' : hint === 'dayFirst' ? ' (ngày dạng 29/11/2026)' : ''
+    lines.push(`${c.name}: văn bản → ${TYPE_LABEL[type].toLowerCase()}${note}`)
   }
   return {
-    step: columns.length ? { type: 'cast_types', params: { columns, errors: 'coerce' } } : null,
-    lines: columns.map((x) => `${x.column}: văn bản → ${TYPE_LABEL[x.type].toLowerCase()}`),
+    step: columns.length ? { type: 'cast_types', params: { columns, errors: 'coerce', nullTokens: NULL_TOKENS } } : null,
+    lines,
     highlight: columns.map((x) => x.column),
   }
 }
@@ -215,9 +234,9 @@ function planFill(t) {
 }
 
 export const STAGES = [
+  { key: 'cast', title: 'Nhận diện kiểu dữ liệu', icon: 'cube', plan: planCast },
   { key: 'normalize', title: 'Chuẩn hoá giá trị', icon: 'type', plan: planNormalize },
   { key: 'rename', title: 'Chuẩn hoá tên cột', icon: 'rename', plan: planRename },
-  { key: 'cast', title: 'Nhận diện kiểu dữ liệu', icon: 'cube', plan: planCast },
   { key: 'dedup', title: 'Loại dòng trùng lặp', icon: 'layers', plan: planDedup },
   { key: 'droprows', title: 'Bỏ dòng không dùng được', icon: 'filter', plan: planDropRows },
   { key: 'fill', title: 'Xử lý giá trị thiếu', icon: 'fill', plan: planFill },
@@ -234,7 +253,15 @@ export function toBackendStep(step) {
     case 'rename_columns':
       return { type: step.type, params: { mapping: Object.fromEntries(p.mapping.map((m) => [m.from, m.to])) } }
     case 'cast_types':
-      return { type: step.type, params: { columns: Object.fromEntries(p.columns.map((c) => [c.column, c.type])), errors: p.errors || 'raise' } }
+    {
+      const params = { columns: Object.fromEntries(p.columns.map((c) => [c.column, c.type])), errors: p.errors || 'raise' }
+      const dec = p.columns.filter((c) => c.decimalComma).map((c) => c.column)
+      const day = p.columns.filter((c) => c.dayFirst).map((c) => c.column)
+      if (dec.length) params.decimal_comma_columns = dec
+      if (day.length) params.day_first_columns = day
+      if (p.nullTokens?.length) params.na_values = p.nullTokens
+      return { type: step.type, params }
+    }
     case 'drop_duplicates': {
       const params = { keep: p.keep === 'none' ? false : p.keep || 'first' }
       if (p.columns?.length) params.subset = p.columns
@@ -247,6 +274,8 @@ export function toBackendStep(step) {
       if (p.dropColumns?.length) { params.drop_subset = p.dropColumns; params.drop_how = p.dropHow || 'any' }
       return { type: step.type, params }
     }
+    case 'normalize_values':
+      return { type: step.type, params: { strip_whitespace: true, na_values: p.nullTokens || [], drop_empty_columns: p.dropColumns || [] } }
     default:
       return { type: step.type, params: p }
   }
@@ -254,21 +283,15 @@ export function toBackendStep(step) {
 
 /**
  * Cấu hình làm sạch gửi cho máy chủ xử lý:
- * - prepare: chuẩn hoá giá trị lúc đọc dữ liệu (khoảng trắng, ký hiệu thiếu, số/ngày kiểu Việt Nam)
- * - steps: các bước theo đúng hợp đồng module của backend
+ * - steps: các bước theo đúng hợp đồng module của backend. Bước đầu tiên luôn là cast_types
+ *   (nhận diện kiểu dữ liệu), sau đó mới tới normalize_values, rename_columns, drop_duplicates...
+ * - prepare: giữ lại để tương thích cấu hình cũ, hiện luôn null
  */
 export function cleaningSpec(steps) {
-  const prep = steps.find((s) => s.type === 'normalize_values')
   return {
     mode: 'auto',
-    prepare: prep ? {
-      strip_whitespace: true,
-      na_values: prep.params.nullTokens,
-      drop_empty_columns: prep.params.dropColumns,
-      decimal_comma_columns: prep.params.decimalComma,
-      day_first_columns: prep.params.dayFirst,
-    } : null,
-    steps: steps.filter((s) => s.type !== 'normalize_values').map(toBackendStep),
+    prepare: null,
+    steps: steps.map(toBackendStep),
   }
 }
 

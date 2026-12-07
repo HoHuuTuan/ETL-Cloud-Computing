@@ -1,0 +1,7 @@
+$env:JOBS_DB_URL="postgresql+psycopg2://etl:etl_pass@localhost:5433/source"
+$env:REDIS_URL="redis://localhost:6379/0"
+$env:MINIO_ENDPOINT="localhost:9000"
+$env:MINIO_ACCESS_KEY="minioadmin"
+$env:MINIO_SECRET_KEY="minioadmin"
+$env:MINIO_SECURE="false"
+$env:ETL_LOG_FORMAT="text"

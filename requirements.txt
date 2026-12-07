@@ -7,3 +7,9 @@ PyMySQL>=1.1           # MySQL
 pytest>=8.0
 PyYAML>=6.0
 jsonschema>=4.18
+requests>=2.31
+fakeredis>=2.20   # chỉ để test hàng đợi Redis không cần server
+# Engine tùy chọn cho Giai đoạn 3 (cài theo nhu cầu, không bắt buộc cho local nhỏ)
+duckdb>=1.1
+# pyspark>=3.5
+# google-cloud-bigquery>=3.20

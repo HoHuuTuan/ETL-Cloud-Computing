@@ -82,14 +82,22 @@ function castTypes(t, p) {
   const columns = p.columns || []
   if (!columns.length) fail('Chưa chọn cột cần ép kiểu.')
   const coerce = p.errors === 'coerce'
+  const tokens = new Set(p.nullTokens || [])
   let rows = t.rows.map((r) => ({ ...r }))
   const cols = t.columns.map((c) => ({ ...c }))
-  for (const { column, type } of columns) {
+  for (const { column, type, decimalComma, dayFirst } of columns) {
+    const hint = { dec: !!decimalComma, day: !!dayFirst }
     if (!column) fail('Có dòng chưa chọn cột.')
     const c = cols.find((x) => x.name === column) || fail(`Không có cột "${column}".`)
     const bad = (v) => (coerce ? null : fail(`Cột "${column}": không chuyển được "${formatValue(v, c.type)}" sang ${TYPE_LABEL[type].toLowerCase()}.`))
     for (const r of rows) {
-      const v = r[column]
+      let v = r[column]
+      // Dữ liệu thô: bỏ khoảng trắng, "N/A"/"null" thành ô trống, rồi đổi số/ngày kiểu Việt Nam
+      if (typeof v === 'string') {
+        v = cleanText(v, tokens)
+        if (v !== null && hint.dec) v = fromDecimalComma(v)
+        if (v !== null && hint.day) v = fromDayFirst(v)
+      }
       if (isNull(v)) { r[column] = null; continue }
       switch (type) {
         case 'int': {

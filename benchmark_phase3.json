@@ -1,0 +1,22 @@
+{
+  "rows": 100000,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.3",
+  "engines": {
+    "pandas": {
+      "seconds": 0.0153,
+      "output_rows": 20
+    },
+    "duckdb": {
+      "seconds": 0.0141,
+      "output_rows": 20,
+      "matches_pandas": true
+    },
+    "spark": {
+      "seconds": 5.385,
+      "output_rows": 20,
+      "matches_pandas": true,
+      "master": "local[2]"
+    }
+  }
+}

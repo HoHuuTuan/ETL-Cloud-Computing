@@ -7,6 +7,8 @@ import pytest
 from etl.cli import run_one
 from etl.core import registry
 from etl.core.base import RunContext
+from etl.core.config import load_pipeline_config
+from etl.core.pipeline import Pipeline
 
 pytestmark = pytest.mark.integration
 CTX = RunContext("acme", date(2026, 11, 7))
@@ -43,3 +45,32 @@ def test_tenant_isolation_in_output(seeded, minio_client):
     resp = minio_client.get_object("curated", "globex/2026/11/07/revenue_by_customer.parquet")
     out = pd.read_parquet(BytesIO(resp.read()))
     assert set(out["customer_name"]) == {"Dung", "Em"}
+
+
+def test_full_pipeline_orders_revenue_on_duckdb(seeded, minio_client):
+    pytest.importorskip("duckdb")
+    cfg = load_pipeline_config("pipelines/orders_revenue.yaml", "acme", date(2026, 11, 7))
+    events = []
+    result = Pipeline.from_config(cfg).run_detailed(CTX, on_event=events.append, engine_override="duckdb")
+    uri = result.path
+    assert result.engine == "duckdb" and result.bytes_in > 0 and result.bytes_out > 0
+    assert any(e["event"] == "engine_selected" and e["engine"] == "duckdb" for e in events)
+    assert uri == "s3://curated/acme/2026/11/07/revenue_by_customer.parquet"
+    resp = minio_client.get_object("curated", "acme/2026/11/07/revenue_by_customer.parquet")
+    out = pd.read_parquet(BytesIO(resp.read()))
+    assert dict(zip(out["customer_name"], out["revenue"])) == {"An": 150.5, "Binh": 275.0}
+
+
+def test_full_pipeline_orders_revenue_on_spark(seeded, minio_client, monkeypatch):
+    pytest.importorskip("pyspark")
+    monkeypatch.setenv("ETL_DEFAULT_TENANT_PLAN", "pro")
+    cfg = load_pipeline_config("pipelines/orders_revenue.yaml", "acme", date(2026, 11, 7))
+    events = []
+    result = Pipeline.from_config(cfg).run_detailed(CTX, on_event=events.append, engine_override="spark")
+    uri = result.path
+    assert result.engine == "spark" and result.bytes_in > 0 and result.bytes_out > 0
+    assert any(e["event"] == "engine_selected" and e["engine"] == "spark" for e in events)
+    assert uri == "s3://curated/acme/2026/11/07/revenue_by_customer.parquet"
+    resp = minio_client.get_object("curated", "acme/2026/11/07/revenue_by_customer.parquet")
+    out = pd.read_parquet(BytesIO(resp.read()))
+    assert dict(zip(out["customer_name"], out["revenue"])) == {"An": 150.5, "Binh": 275.0}

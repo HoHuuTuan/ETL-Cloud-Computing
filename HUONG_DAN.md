@@ -24,7 +24,7 @@ một transformer (`filter_rows.py`) → `parquet_minio.py` → `pipeline.py`.
 ```bash
 cp .env.example .env
 # Nếu lỗi 'pull access denied for minio/minio': MinIO đã gỡ image, compose đã đổi sang pgsty/silo (xem docker-compose.yml)
-docker compose up -d                 # postgres:5432, mysql:3306, minio:9000 (web: http://localhost:9001, minioadmin/minioadmin)
+docker compose up -d                 # postgres:5433, mysql:3306, redis:6379, minio:9000 (web: http://localhost:9001, minioadmin/minioadmin)
 docker compose ps                    # chờ cột STATUS = healthy
 set -a; source .env; set +a          # nạp biến môi trường (PowerShell: đặt từng biến bằng $env:TEN="gia_tri")
 python -m etl.devtools.seed          # tạo bảng orders (2 tenant) + bucket raw/curated + customers/*.csv
@@ -87,3 +87,23 @@ Khi cần phụ thuộc giữa các job, retry, giao diện theo dõi → chuy�
 Đã chạy thật trên PostgreSQL (bản nhúng) và một S3-server giả lập (moto) nói chuyện bằng đúng MinIO client:
 seed, 4 test tích hợp, `run` và `run-all` đều thành công. **Chưa chạy** với image MinIO/MySQL thật của docker-compose
 trong môi trường của mình, nên ở Bước 2 nếu có lỗi, hãy báo lại kèm thông báo lỗi.
+
+---
+
+## Giai đoạn 3–4 (Người 1) – tiếp tục trên project hiện tại
+
+Đọc `docs/PHASE3_4_NGUOI_1.md` để biết các thay đổi đã nối trực tiếp vào pipeline/loader/contract hiện hữu và giới hạn còn lại.
+
+Cập nhật JSON Schema + tài liệu contract sau khi thay đổi cấu hình:
+
+```powershell
+python -m etl.devtools.gen_contract
+```
+
+Chạy benchmark Pandas/DuckDB (và Spark nếu đã cài PySpark):
+
+```powershell
+python -m etl.benchmarks.compare_engines --rows 100000 --output benchmark.json
+```
+
+Biến môi trường định tuyến engine: `ETL_PANDAS_MAX_BYTES`, `ETL_DUCKDB_MAX_BYTES`, `ETL_LARGE_ENGINE`, `ETL_DEFAULT_TENANT_PLAN`. Không đặt ngưỡng Spark thấp trong demo hiện tại vì Extractor/Loader của pipeline vẫn dùng Pandas DataFrame; cần native object-storage I/O trước khi chạy dữ liệu Big Data thực tế.

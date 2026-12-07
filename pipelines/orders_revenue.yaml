@@ -21,7 +21,6 @@ transform:
     params:
       conditions:
         - {column: status, op: eq, value: paid}
-        - {column: created_at, op: ge , value: "2026-11-02"}
   - type: join
     params:
       on: customer_id
@@ -35,7 +34,7 @@ transform:
     params:
       group_by: [customer_id, name]
       aggs:
-        revenue: [amount, mean]
+        revenue: [amount, sum]
         orders: [order_id, count]
   - type: rename_columns
     params: {mapping: {name: customer_name}}

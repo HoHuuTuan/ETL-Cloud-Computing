@@ -35,5 +35,13 @@ services:
     ports: ["9000:9000", "9001:9001"]   # 9001 = giao diện web
     volumes: ["minio_data:/data"]
 
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
 volumes:
   minio_data:

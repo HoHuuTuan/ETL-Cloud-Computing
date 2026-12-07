@@ -45,6 +45,7 @@
             "csv",
             "json",
             "sql",
+            "api",
             "minio"
           ]
         },
@@ -193,12 +194,135 @@
                   "params": {
                     "type": "object",
                     "description": "Giá trị cho các bind param bổ sung."
+                  },
+                  "connect_timeout": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 10,
+                    "description": "Số giây chờ kết nối tới DB từ xa."
                   }
                 },
                 "additionalProperties": false,
                 "required": [
                   "url",
                   "query"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "api"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Địa chỉ API (http/https). Địa chỉ nội bộ bị chặn để tránh SSRF."
+                  },
+                  "method": {
+                    "enum": [
+                      "GET",
+                      "POST"
+                    ],
+                    "default": "GET"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Header, vd {\"Authorization\": \"Bearer ${API_TOKEN}\"}. Token lấy từ biến môi trường."
+                  },
+                  "params": {
+                    "type": "object",
+                    "description": "Query string."
+                  },
+                  "body": {
+                    "description": "Thân JSON (khi method=POST)."
+                  },
+                  "record_path": {
+                    "type": "string",
+                    "description": "Khoá (dạng a.b.c) chứa danh sách bản ghi trong phản hồi."
+                  },
+                  "pagination": {
+                    "type": "object",
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "page",
+                          "offset",
+                          "next_link"
+                        ]
+                      },
+                      "param": {
+                        "type": "string",
+                        "description": "Tên tham số trang/offset."
+                      },
+                      "start": {
+                        "type": "integer",
+                        "description": "Số trang đầu tiên (type=page)."
+                      },
+                      "size_param": {
+                        "type": "string",
+                        "description": "Tên tham số kích thước trang."
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Số bản ghi mỗi trang."
+                      },
+                      "path": {
+                        "type": "string",
+                        "description": "Đường khoá tới URL trang kế (type=next_link)."
+                      }
+                    }
+                  },
+                  "max_pages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 100,
+                    "description": "Giới hạn số trang để chống vòng lặp vô hạn."
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 1,
+                    "default": 30
+                  },
+                  "max_retries": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 3,
+                    "description": "Thử lại khi 429/5xx/lỗi mạng."
+                  },
+                  "backoff": {
+                    "type": "number",
+                    "minimum": 0,
+                    "default": 1.0,
+                    "description": "Giây chờ ban đầu, nhân đôi mỗi lần."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "url"
                 ]
               }
             },
@@ -295,6 +419,7 @@
         "type": {
           "enum": [
             "cast_types",
+            "normalize_values",
             "handle_nulls",
             "drop_duplicates",
             "rename_columns",
@@ -351,6 +476,27 @@
                     ],
                     "default": "raise",
                     "description": "raise = lỗi nếu không ép được; coerce = chuyển thành null."
+                  },
+                  "na_values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ký hiệu thiếu ('N/A', 'null'...) thành ô trống, kèm bỏ khoảng trắng thừa, làm trước khi ép kiểu."
+                  },
+                  "decimal_comma_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Cột số dạng 1.234,5 (dấu phẩy thập phân), đổi thành 1234.5 trước khi ép kiểu."
+                  },
+                  "day_first_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Cột ngày dạng 29/11/2026 (ngày trước, tháng sau), đổi thành 2026-11-29 trước khi ép kiểu."
                   }
                 },
                 "additionalProperties": false,
@@ -362,6 +508,47 @@
             "required": [
               "params"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "normalize_values"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "strip_whitespace": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Bỏ khoảng trắng thừa ở đầu, cuối và giữa."
+                  },
+                  "na_values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ký hiệu thiếu ('N/A', 'null'...) thành ô trống."
+                  },
+                  "drop_empty_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Bỏ các cột này nếu sau khi làm sạch không còn giá trị nào."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
           }
         },
         {
@@ -733,6 +920,15 @@
                     },
                     "minItems": 1
                   },
+                  "salt_column": {
+                    "type": "string",
+                    "description": "High-cardinality salt column for splitting hot keys during distributed aggregation."
+                  },
+                  "buckets": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "description": "Number of hash buckets; required when salt_column is set."
+                  },
                   "aggs": {
                     "type": "object",
                     "minProperties": 1,
@@ -767,7 +963,17 @@
                 "required": [
                   "group_by",
                   "aggs"
-                ]
+                ],
+                "if": {
+                  "required": [
+                    "salt_column"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "buckets"
+                  ]
+                }
               }
             },
             "required": [
@@ -836,6 +1042,26 @@
                       "none"
                     ],
                     "default": "snappy"
+                  },
+                  "partition_by": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ],
+                    "default": [],
+                    "description": "Cột phân vùng Hive, ví dụ partition_by gồm event_date."
+                  },
+                  "max_rows_per_file": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Giới hạn số dòng mỗi file Parquet để tránh file quá lớn."
                   },
                   "endpoint": {
                     "type": "string",
