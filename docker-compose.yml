@@ -18,11 +18,39 @@ services:
       MYSQL_USER: etl
       MYSQL_PASSWORD: etl_pass
       MYSQL_DATABASE: source
-    ports: ["3306:3306"]
+    ports: ["3307:3306"]
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_pass"]
       interval: 5s
       retries: 20
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: etl-backend:local
+
+    environment:
+      JOBS_DB_URL: "postgresql+psycopg2://etl:etl_pass@postgres:5432/source"
+      SOURCE_DB_URL: "postgresql+psycopg2://etl:etl_pass@postgres:5432/source"
+      REDIS_URL: "redis://redis:6379/0"
+      MINIO_ENDPOINT: "minio:9000"
+      MINIO_ACCESS_KEY: "minioadmin"
+      MINIO_SECRET_KEY: "minioadmin"
+      MINIO_SECURE: "false"
+      ETL_LOG_FORMAT: "text"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+    command: ["sh", "-c", "python -m etl.cli init-db && exec python -m etl.cli worker"]
+
+    restart: unless-stopped
 
   # LƯU Ý: MinIO đã xoá image khỏi Docker Hub/Quay (09/2026) -> dùng bản fork cộng đồng pgsty/silo.
   # Cùng giao thức S3, cùng biến MINIO_ROOT_USER/PASSWORD; code Python (thư viện `minio`) không phải sửa.

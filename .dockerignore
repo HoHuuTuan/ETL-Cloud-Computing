@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+venv
+.env
+.env.*
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.vscode
+frontend/
+*.log
+*.db
+*.sqlite
+*.pem
+*.key
