@@ -140,7 +140,15 @@ class Worker:
         hb = threading.Thread(target=self._heartbeat, args=(job["id"], msg, stop_hb), daemon=True)
         hb.start()
         try:
-            result = self.runner(job, lambda ev: self._log(job, "INFO", f"{ev['event']} {ev['step']}: {ev['rows']} dòng", ev))
+            result = self.runner(
+                job,
+                lambda ev: self._log(
+                    job,
+                    "INFO",
+                    f"{ev['event']} {ev.get('step', ev.get('engine', ''))}: {ev['rows']} dòng",
+                    ev
+                )
+            )
         except Exception as e:  # noqa: BLE001 - mọi lỗi của pipeline đều phải được ghi nhận, không làm chết worker
             stop_hb.set()
             hb.join(timeout=5)
