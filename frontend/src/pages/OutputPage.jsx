@@ -54,22 +54,6 @@ export default function OutputPage() {
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div>
-          <h1>Xuất dữ liệu</h1>
-        </div>
-      </div>
-
-      <div className="choice-row">
-        {KINDS.map((k) => (
-          <button key={k.id} type="button" className={cx('choice', kind === k.id && 'active')} onClick={() => update((f) => { f.output.kind = k.id })}>
-            <span className="choice-icon"><Icon name={k.icon} size={22} /></span>
-            <span className="choice-text"><strong>{k.title}</strong><span>{k.sub}</span></span>
-            <span className="choice-radio" />
-          </button>
-        ))}
-      </div>
-
       <div className="output-layout">
         <section className="card">
           {kind === 'file' && (
@@ -154,7 +138,7 @@ export default function OutputPage() {
               <li className="dest"><Icon name={KINDS.find((k) => k.id === kind).icon} size={15} /><span>{destLabel(flow)}</span></li>
             </ol>
             {cleanError && (
-              <Notice tone="error" title="Chưa làm sạch được dữ liệu" action={<Button size="sm" onClick={() => navigate('/bien-doi')}>Xem</Button>}>{cleanError}</Notice>
+              <Notice tone="error" title="Chưa làm sạch được dữ liệu">{cleanError}</Notice>
             )}
             {result && (
               <div className="result-stats">
@@ -174,7 +158,7 @@ export default function OutputPage() {
       </div>
 
       <div className="page-foot">
-        <Button onClick={() => navigate('/bien-doi')}><Icon name="chevronLeft" size={15} /> Làm sạch dữ liệu</Button>
+        <Button onClick={() => navigate('/')}><Icon name="chevronLeft" size={15} /> Nguồn dữ liệu</Button>
         <span />
       </div>
 

@@ -1,23 +1,35 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { TYPE_LABEL, formatValue, isNull, profile, timeContext } from '../lib/engine'
 import { cx } from '../lib/util'
 
 const PAGE = 50
 const TYPE_SHORT = { int: '123', float: '1.2', string: 'Abc', bool: 'T/F', datetime: 'Giờ', date: 'Ngày' }
 
-/** Bảng xem dữ liệu, có phân trang và thống kê ô trống từng cột. */
-export default function DataTable({ table, highlight = [], maxHeight }) {
+/** Bảng xem dữ liệu, có phân trang và thống kê ô trống từng cột.
+ *  visibleRows: chiều cao vừa đủ hiện tiêu đề + n dòng, phần còn lại cuộn xuống để xem. */
+export default function DataTable({ table, highlight = [], maxHeight, visibleRows }) {
   const [page, setPage] = useState(0)
+  const scrollRef = useRef()
+  const [fitHeight, setFitHeight] = useState(null)
   const stats = useMemo(() => profile(table), [table])
   const ctx = useMemo(() => timeContext(table), [table])
   const pages = Math.max(1, Math.ceil(table.rows.length / PAGE))
   const p = Math.min(page, pages - 1)
   const rows = table.rows.slice(p * PAGE, p * PAGE + PAGE)
 
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!visibleRows || !el) return
+    const head = el.querySelector('thead')?.offsetHeight || 0
+    const body = [...el.querySelectorAll('tbody tr')].slice(0, visibleRows).reduce((a, tr) => a + tr.offsetHeight, 0)
+    const scrollbar = el.offsetHeight - el.clientHeight // thanh cuộn ngang (nếu có)
+    setFitHeight(head + body + scrollbar)
+  }, [visibleRows, table, p])
+
   if (!table.columns.length) return <div className="table-empty">Không có cột nào.</div>
   return (
     <div className="data-table">
-      <div className="data-scroll" style={maxHeight ? { maxHeight } : undefined}>
+      <div className="data-scroll" ref={scrollRef} style={visibleRows ? (fitHeight ? { maxHeight: fitHeight, flex: "none" } : undefined) : maxHeight ? { maxHeight } : undefined}>
         <table>
           <thead>
             <tr>

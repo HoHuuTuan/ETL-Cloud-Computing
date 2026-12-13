@@ -38,46 +38,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 
 /* ---------- khung ---------- */
 .app { min-height: 100%; display: flex; flex-direction: column; }
-.topbar { display: flex; align-items: center; gap: 24px; height: 52px; padding: 0 20px; background: #1f2430; color: #e9ecf1; position: sticky; top: 0; z-index: 20; }
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand-mark { width: 26px; height: 26px; border-radius: 5px; background: #2e3646; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 5px 5px; }
-.brand-mark i { display: block; width: 4px; border-radius: 1px; background: #fff; }
-.brand-mark i:nth-child(1) { height: 55%; background: #8db4ea; }
-.brand-mark i:nth-child(2) { height: 35%; }
-.brand-mark i:nth-child(3) { height: 85%; }
-.brand-name { font-weight: 600; font-size: 15.5px; }
 
-.flow-switcher { position: relative; }
-.flow-current { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border: 1px solid #3c4557; border-radius: var(--radius); background: #262c3a; cursor: pointer; }
-.flow-current:hover { background: #2d3444; }
-.flow-label { color: #9aa4b5; }
-.flow-name { font-weight: 600; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.flow-name-input { height: 34px; width: 300px; padding: 0 10px; border-radius: var(--radius); border: 1px solid #6ea2e6; background: #262c3a; color: #fff; outline: 0; }
-.flow-menu { position: absolute; top: calc(100% + 6px); left: 0; width: 320px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 12px 28px rgba(15, 20, 30, 0.18); overflow: hidden; }
-.flow-menu-list { max-height: 280px; overflow-y: auto; padding: 4px; }
-.flow-item { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: 4px; cursor: pointer; text-align: left; }
-.flow-item:hover { background: var(--surface-3); }
-.flow-item.active { background: var(--accent-weak); color: var(--accent); font-weight: 600; }
-.flow-menu-actions { border-top: 1px solid var(--border); padding: 4px; }
-.flow-menu-actions button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: 4px; cursor: pointer; text-align: left; }
-.flow-menu-actions button:hover { background: var(--surface-3); }
-.flow-menu-actions .danger { color: var(--err); }
-
-.stepper { display: flex; align-items: center; padding: 0 20px; height: 64px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 52px; z-index: 10; }
-.stepper-item { display: flex; align-items: center; flex: 1; min-width: 0; }
-.stepper-item:last-child { flex: 0 0 auto; }
-.step-link { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--radius); text-decoration: none; color: var(--text); min-width: 0; }
-.step-link:hover { background: var(--surface-2); }
-.step-num { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none; border: 2px solid var(--border-strong); color: var(--muted); background: var(--surface); }
-.step-text { display: flex; flex-direction: column; min-width: 0; }
-.step-text strong { font-weight: 600; }
-.step-text span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
-.step-link.done .step-num { border-color: var(--ok); background: var(--ok); color: #fff; }
-.step-link.bad .step-num { border-color: var(--err); color: var(--err); }
-.step-link.bad .step-text span { color: var(--err); }
-.step-link.active .step-num { border-color: var(--accent); background: var(--accent); color: #fff; }
-.step-link.active .step-text strong { color: var(--accent); }
-.step-line { flex: 1; height: 2px; background: var(--border); margin: 0 8px; min-width: 24px; }
 
 .main { flex: 1; }
 .page { max-width: 1320px; margin: 0 auto; padding: 24px 24px 32px; }
@@ -85,6 +46,10 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .page-head h1 { font-size: 22px; letter-spacing: -0.01em; }
 .page-head p { margin: 4px 0 0; color: var(--text-2); }
+.progress { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
+.progress-track { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); transition: width 0.15s linear; }
+.progress-num { min-width: 40px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .page-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 
 /* ---------- lựa chọn dạng thẻ ---------- */
@@ -310,7 +275,6 @@ select.input { cursor: pointer; }
 @media (max-width: 860px) {
   .choice-row, .form-grid, .options-row { grid-template-columns: 1fr; }
   .clean-stats { grid-template-columns: 1fr 1fr; }
-  .step-text span { display: none; }
 }
 
 .form-grid > .check { grid-column: 1 / -1; height: auto; }

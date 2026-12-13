@@ -1,53 +1,58 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { Button, ConfirmModal, Notice, Segmented } from '../components/ui'
 import { Field, Select } from '../components/inputs'
 import DataTable from '../components/DataTable'
-import { removeDataset, useFlow, useStore, useTables } from '../lib/store'
+import { removeDataset, useFlow, usePipeline, useStore, useTables } from '../lib/store'
 import { putBlob } from '../lib/filestore'
 import { ENCODINGS, FORMATS, SEPARATORS } from '../lib/parse'
 import { OLD_EXCEL } from '../lib/excel'
 import { DB_ENGINES } from '../lib/connections'
 import { cx, uid } from '../lib/util'
 
-const KINDS = [
-  { id: 'file', icon: 'file', title: 'Tệp dữ liệu', sub: 'Excel, CSV, JSON, JSON Lines' },
-  { id: 'database', icon: 'database', title: 'Cơ sở dữ liệu', sub: 'PostgreSQL, MySQL, SQL Server' },
-]
 const ACCEPT = '.xlsx,.xlsm,.csv,.txt,.tsv,.json,.jsonl,.ndjson'
 export const formatSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`)
 
 export default function SourcePage() {
-  const [flow, update] = useFlow()
+  const [flow] = useFlow()
   const navigate = useNavigate()
   const kind = flow.source.kind
+  const { source, run } = usePipeline(flow)
+  const [progress, setProgress] = useState(null) // null = chưa bấm Tiếp tục
+  const [runError, setRunError] = useState(null)
+  const ready = source.status === 'ready' || source.status === 'remote'
+  const done = source.status === 'remote' || (run && !run.loading)
+
+  // Thanh tiến trình chạy dần tới 90% trong lúc máy chủ làm sạch, xong thì lên 100% rồi sang bước xuất dữ liệu
+  useEffect(() => {
+    if (progress === null) return undefined
+    if (done) {
+      if (run?.error) { setRunError(run.error); setProgress(null); return undefined }
+      if (progress < 100) { setProgress(100); return undefined }
+      const t = setTimeout(() => navigate('/xuat'), 300)
+      return () => clearTimeout(t)
+    }
+    const t = setTimeout(() => setProgress((p) => p + (90 - p) * 0.08), 120)
+    return () => clearTimeout(t)
+  }, [progress, done, run, navigate])
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div>
-          <h1>Nguồn dữ liệu</h1>
-        </div>
-      </div>
-
-      <div className="choice-row">
-        {KINDS.map((k) => (
-          <button key={k.id} type="button" className={cx('choice', kind === k.id && 'active')}
-            onClick={() => update((f) => { f.source.kind = k.id })}>
-            <span className="choice-icon"><Icon name={k.icon} size={22} /></span>
-            <span className="choice-text"><strong>{k.title}</strong><span>{k.sub}</span></span>
-            <span className="choice-radio" />
-          </button>
-        ))}
-      </div>
-
       {kind === 'file' && <FileSource />}
       {kind === 'database' && <DatabaseSource />}
 
+      {runError && <Notice tone="error" title="Không xử lý được dữ liệu">{runError}</Notice>}
+      {progress !== null && (
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+          <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>
+          <span className="progress-num">{Math.round(progress)}%</span>
+        </div>
+      )}
+
       <div className="page-foot">
         <span />
-        <Button variant="primary" onClick={() => navigate('/bien-doi')}>Tiếp tục: Làm sạch dữ liệu <Icon name="chevron" size={15} /></Button>
+        <Button variant="primary" disabled={!ready || progress !== null} onClick={() => { setRunError(null); setProgress(0) }}>Tiếp tục <Icon name="chevron" size={15} /></Button>
       </div>
     </div>
   )
@@ -213,7 +218,7 @@ function FileSource() {
           {!selected && <div className="placeholder"><Icon name="table" size={28} /><span>Chưa có dữ liệu</span></div>}
           {current?.status === 'loading' && <div className="placeholder"><span>Đang đọc dữ liệu…</span></div>}
           {current?.status === 'error' && <div className="pad"><Notice tone="error" title="Không đọc được tệp">{current.error}</Notice></div>}
-          {current?.status === 'ready' && <DataTable table={current.table} maxHeight="calc(100vh - 430px)" />}
+          {current?.status === 'ready' && <DataTable table={current.table} visibleRows={5} />}
         </div>
       </section>
 
