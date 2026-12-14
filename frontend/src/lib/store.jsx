@@ -146,6 +146,14 @@ export function usePipeline(flow) {
   const srcId = flow.source.kind === 'file' ? flow.source.datasetId : null
   const tables = useTables([srcId])
   const source = srcId ? tables[srcId] || { status: 'loading' } : { status: flow.source.kind === 'file' ? 'empty' : 'remote' }
-  const run = useMemo(() => (source.status === 'ready' ? autoClean(source.table) : null), [source])
+  const [run, setRun] = useState(null)
+  useEffect(() => {
+    if (source.status !== 'ready') { setRun(null); return undefined }
+    let alive = true
+    setRun({ loading: true, stages: [], steps: [], output: null, error: null })
+    autoClean(source.table).then((r) => alive && setRun(r))
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source.status, source.table])
   return { source, run, tables }
 }
