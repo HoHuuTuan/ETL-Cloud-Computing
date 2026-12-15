@@ -6,7 +6,6 @@ import { Field, Select } from '../components/inputs'
 import DataTable from '../components/DataTable'
 import { removeDataset, useFlow, usePipeline, useStore, useTables } from '../lib/store'
 import { putBlob } from '../lib/filestore'
-import { ENCODINGS, FORMATS, SEPARATORS } from '../lib/parse'
 import { OLD_EXCEL } from '../lib/excel'
 import { DB_ENGINES } from '../lib/connections'
 import { cx, uid } from '../lib/util'
@@ -189,29 +188,16 @@ function FileSource() {
           <h2>{selected ? selected.name : 'Xem trước'}</h2>
           {current?.status === 'ready' && <span className="muted">{current.format === 'excel' ? 'Excel' : current.format.toUpperCase()}{current.sep ? ` · phân tách "${current.sep === '\t' ? 'Tab' : current.sep}"` : ''}</span>}
         </div>
-        {selected && (
+        {current?.format === 'excel' && current.sheets.length > 1 && (
           <div className="options-row">
-            {current?.format === 'excel' ? (
-              <Field label="Trang tính"><Select options={current.sheets.map((s) => [s, s])} value={current.sheet} onChange={(v) => setOpt('sheet', v)} /></Field>
-            ) : !/\.xls[xm]?$/i.test(selected.name) && (
-              <>
-                <Field label="Định dạng"><Select options={FORMATS} value={selected.options.format} onChange={(v) => setOpt('format', v)} /></Field>
-                <Field label="Bảng mã"><Select options={ENCODINGS} value={selected.options.encoding} onChange={(v) => setOpt('encoding', v)} /></Field>
-              </>
-            )}
-            {current?.format === 'csv' && (
-              <Field label="Ký tự phân tách"><Select options={SEPARATORS} value={selected.options.sep} onChange={(v) => setOpt('sep', v)} /></Field>
-            )}
-            {(current?.format === 'csv' || current?.format === 'excel') && (
-              <Field label="Dòng tiêu đề">
-                <Select options={[['yes', 'Dòng đầu là tên cột'], ['no', 'Không có tiêu đề']]} value={selected.options.header === false ? 'no' : 'yes'} onChange={(v) => setOpt('header', v === 'yes')} />
-              </Field>
-            )}
-            {current?.format === 'json' && (
-              <Field label="Đường dẫn bản ghi">
-                <input className="input" value={selected.options.recordPath} placeholder="vd: data.items" onChange={(e) => setOpt('recordPath', e.target.value)} />
-              </Field>
-            )}
+            <Field label="Trang tính"><Select options={current.sheets.map((s) => [s, s])} value={current.sheet} onChange={(v) => setOpt('sheet', v)} /></Field>
+          </div>
+        )}
+        {current?.format === 'json' && (
+          <div className="options-row">
+            <Field label="Đường dẫn bản ghi">
+              <input className="input" value={selected.options.recordPath} placeholder="vd: data.items" onChange={(e) => setOpt('recordPath', e.target.value)} />
+            </Field>
           </div>
         )}
         <div className="card-body card-body-flush">

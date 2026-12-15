@@ -1,25 +1,5 @@
 /** Đọc tệp CSV / JSON / JSON Lines thành bảng { columns: [{name, type}], rows: [{...}] }. */
 
-export const ENCODINGS = [
-  ['auto', 'Tự nhận'],
-  ['utf-8', 'UTF-8'],
-  ['windows-1258', 'Windows-1258'],
-  ['windows-1252', 'Windows-1252'],
-]
-export const SEPARATORS = [
-  ['auto', 'Tự nhận'],
-  [',', 'Dấu phẩy ( , )'],
-  [';', 'Dấu chấm phẩy ( ; )'],
-  ['\t', 'Tab'],
-  ['|', 'Gạch đứng ( | )'],
-]
-export const FORMATS = [
-  ['auto', 'Tự nhận'],
-  ['csv', 'CSV'],
-  ['json', 'JSON'],
-  ['jsonl', 'JSON Lines'],
-]
-
 export function decode(buffer, encoding = 'auto') {
   let text
   if (encoding && encoding !== 'auto') text = new TextDecoder(encoding).decode(buffer)

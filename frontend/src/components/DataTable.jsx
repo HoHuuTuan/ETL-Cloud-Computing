@@ -38,8 +38,7 @@ export default function DataTable({ table, highlight = [], maxHeight, visibleRow
                 <th key={c.name} className={cx(highlight.includes(c.name) && 'hl')} title={`${TYPE_LABEL[c.type]} · ${c.nulls} ô trống · ${c.distinct} giá trị khác nhau`}>
                   <div className="th-name">{c.name}</div>
                   <div className="th-meta">
-                    <span className={`type-tag type-${c.type}`}>{TYPE_SHORT[c.type]}</span>
-                    {c.nulls > 0 && <span className="nulls">{c.nulls} trống</span>}
+                    <span className="type-tag">{TYPE_SHORT[c.type]}</span>
                   </div>
                 </th>
               ))}
