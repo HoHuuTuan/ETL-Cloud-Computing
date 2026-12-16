@@ -24,6 +24,7 @@ class RunContext:
     tenant_id: str
     run_date: date = field(default_factory=date.today)
     run_id: str = ""
+    tenant_plan: str | None = None
 
     def __post_init__(self):
         # chặn path traversal / ký tự lạ vì tenant_id đi vào đường dẫn object
@@ -31,6 +32,8 @@ class RunContext:
             raise ValueError(f"tenant_id không hợp lệ: {self.tenant_id!r}")
         if not _TENANT_RE.match(self.run_id or "x"):
             raise ValueError(f"run_id không hợp lệ: {self.run_id!r}")
+        if self.tenant_plan is not None and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", self.tenant_plan):
+            raise ValueError(f"tenant_plan không hợp lệ: {self.tenant_plan!r}")
 
 
 class Step(ABC):

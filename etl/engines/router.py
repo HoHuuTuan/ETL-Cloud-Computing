@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+import os
 from typing import Mapping
 
 
@@ -32,6 +34,19 @@ class EngineRouter:
         if large_engine not in {"spark", "bigquery"}:
             raise ValueError("large_engine must be spark or bigquery")
         self.large_engine = large_engine
+
+    @staticmethod
+    def plan_for_tenant(tenant_id: str, default: str | None = None) -> str:
+        """Resolve a tenant plan from trusted deployment configuration."""
+        raw = os.getenv("ETL_TENANT_PLANS") or "{}"
+        try:
+            plans = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError("ETL_TENANT_PLANS must be a JSON object") from exc
+        if not isinstance(plans, dict) or any(not isinstance(k, str) or not isinstance(v, str)
+                                               for k, v in plans.items()):
+            raise ValueError("ETL_TENANT_PLANS must map tenant IDs to plan names")
+        return plans.get(tenant_id) or default or os.getenv("ETL_DEFAULT_TENANT_PLAN", "free")
 
     def choose(self, estimated_bytes: int, tenant_plan="free", complexity="normal",
                row_count: int | None = None, engine_override: str | None = None) -> EngineDecision:

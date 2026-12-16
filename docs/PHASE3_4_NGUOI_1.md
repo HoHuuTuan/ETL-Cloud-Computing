@@ -13,12 +13,13 @@ ETL_PANDAS_MAX_ROWS=20000000
 ETL_DUCKDB_MAX_ROWS=200000000
 ETL_LARGE_ENGINE=spark
 ETL_DEFAULT_TENANT_PLAN=free
+ETL_TENANT_PLANS={}
 ETL_BIGQUERY_PROJECT=
 ETL_BIGQUERY_DATASET=
 ETL_BIGQUERY_LOCATION=
 ```
 
-Mặc định: free dùng Pandas/DuckDB, pro thêm Spark, enterprise thêm BigQuery. Ngưỡng hàng và byte là giá trị khởi điểm; hãy hiệu chỉnh bằng benchmark trên phần cứng triển khai.
+Mặc định: free dùng Pandas/DuckDB, pro thêm Spark, enterprise thêm BigQuery. Gói tenant được ánh xạ bằng `ETL_TENANT_PLANS` trong cấu hình triển khai tin cậy (ví dụ `{"acme":"pro"}`); `ETL_DEFAULT_TENANT_PLAN` là gói dự phòng. Không nhận gói từ cấu hình do client gửi. Ngưỡng hàng và byte là giá trị khởi điểm; hãy hiệu chỉnh bằng benchmark trên phần cứng triển khai.
 
 Có thể chỉ định engine trong code với `Pipeline.run_detailed(..., engine_override="duckdb")` để benchmark cùng một pipeline trên các engine. Quyền gói tenant vẫn được kiểm tra.
 

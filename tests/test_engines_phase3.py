@@ -39,6 +39,22 @@ def test_router_accounts_for_rows_override_and_plan():
         router.choose(5, "free", engine_override="bogus")
 
 
+def test_tenant_plan_mapping_uses_tenant_id_and_default(monkeypatch):
+    monkeypatch.setenv("ETL_TENANT_PLANS", '{"acme":"pro","globex":"enterprise"}')
+    monkeypatch.setenv("ETL_DEFAULT_TENANT_PLAN", "free")
+    assert EngineRouter.plan_for_tenant("acme") == "pro"
+    assert EngineRouter.plan_for_tenant("globex") == "enterprise"
+    assert EngineRouter.plan_for_tenant("new-tenant") == "free"
+    monkeypatch.setenv("ETL_TENANT_PLANS", "")
+    assert EngineRouter.plan_for_tenant("acme") == "free"
+
+
+def test_tenant_plan_mapping_rejects_malformed_configuration(monkeypatch):
+    monkeypatch.setenv("ETL_TENANT_PLANS", '["pro"]')
+    with pytest.raises(ValueError, match="map tenant IDs"):
+        EngineRouter.plan_for_tenant("acme")
+
+
 def test_hash_salt_spreads_hot_group_key_deterministically():
     df = pd.DataFrame({"tenant_id": ["one-hot-tenant"] * 100, "order_id": range(100)})
     first = add_hash_bucket(df, "order_id", 8)

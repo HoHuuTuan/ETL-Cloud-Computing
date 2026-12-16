@@ -4,7 +4,7 @@ Ví dụ: python -m etl.benchmarks.compare_engines --rows 1000000 --output bench
 Chỉ so sánh trên cùng máy/dataset; không dùng số liệu benchmark giả định trong báo cáo.
 """
 from __future__ import annotations
-import argparse, json, platform, time
+import argparse, json, os, platform, sys, time
 from pathlib import Path
 import pandas as pd
 
@@ -36,8 +36,13 @@ def run(rows: int) -> dict:
     except ImportError:
         result["engines"]["duckdb"] = {"available": False}
     try:
+        # Windows commonly resolves "python" to the Microsoft Store alias in Spark workers.
+        os.environ["PYSPARK_PYTHON"] = sys.executable
+        os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
         from pyspark.sql import SparkSession, functions as F
-        spark = SparkSession.builder.master("local[2]").appName("etl-engine-benchmark").getOrCreate()
+        spark = (SparkSession.builder.master("local[2]").appName("etl-engine-benchmark")
+                 .config("spark.pyspark.python", sys.executable)
+                 .config("spark.pyspark.driver.python", sys.executable).getOrCreate())
         try:
             sdf = spark.createDataFrame(df)
             t0 = time.perf_counter()
