@@ -1,9 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react'
 import { clone, uid } from './util'
 import { deleteBlob, getBlob } from './filestore'
-import { parseFile } from './parse'
-import { isExcel, parseExcel } from './excel'
-import { autoClean } from './autoclean'
+import { authHeader } from './auth'
 
 const KEY = 'etl-studio.v3'
 
@@ -106,14 +104,34 @@ export async function removeDataset(dispatch, id) {
 // ---------- nạp & đọc dữ liệu ----------
 const cache = new Map()
 
+const OFFLINE = 'Không kết nối được máy chủ xử lý. Hãy chạy: uvicorn etl.api:app --port 8000'
+
+/** Gọi API backend (kèm token đăng nhập); lỗi thì ném Error với thông báo của backend. */
+export async function callApi(path, { json, form } = {}) {
+  const headers = { ...authHeader(), ...(json ? { 'Content-Type': 'application/json' } : {}) }
+  const res = await fetch(path, { method: 'POST', headers, body: json ? JSON.stringify(json) : form })
+    .catch(() => { throw new Error(OFFLINE) })
+  if (res.ok) return res
+  const body = await res.json().catch(() => null)
+  throw new Error(typeof body?.detail === 'string' ? body.detail : `Máy chủ báo lỗi ${res.status}`)
+}
+
+/** Đọc tệp bằng extractor ở backend: POST /api/extract -> { table, format, sheets?, sheet? }. */
+async function extractFile(blob, name, opts = {}) {
+  const form = new FormData()
+  form.append('file', blob, name)
+  form.append('record_path', opts.recordPath || '')
+  form.append('sheet', opts.sheet || '')
+  return (await callApi('/api/extract', { form })).json()
+}
+
 async function loadTable(ds) {
   const key = `${ds.id}|${JSON.stringify(ds.options || {})}`
   if (cache.has(key)) return cache.get(key)
   const p = (async () => {
     const blob = await getBlob(ds.id)
     if (!blob) throw new Error('Không còn nội dung tệp trong trình duyệt. Hãy nhập lại tệp.')
-    const buf = await blob.arrayBuffer()
-    return isExcel(buf) ? parseExcel(buf, ds.options) : parseFile(buf, ds.name, ds.options)
+    return extractFile(blob, ds.name, ds.options)
   })()
   cache.set(key, p)
   p.catch(() => cache.delete(key))
@@ -150,10 +168,26 @@ export function usePipeline(flow) {
   useEffect(() => {
     if (source.status !== 'ready') { setRun(null); return undefined }
     let alive = true
-    setRun({ loading: true, stages: [], steps: [], output: null, error: null })
-    autoClean(source.table).then((r) => alive && setRun(r))
+    setRun({ loading: true, steps: [], output: null, error: null })
+    cleanTable(source.table).then((r) => alive && setRun(r))
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.status, source.table])
   return { source, run, tables }
+}
+
+// ---------- làm sạch: backend chạy toàn bộ (POST /api/clean, các transformer trong etl/transformers) ----------
+const cleaned = new WeakMap()
+/** Kết quả làm sạch của một bảng (nhớ lại để không gọi backend lặp lại); lỗi thì lần sau gọi lại. */
+function cleanTable(table) {
+  if (!cleaned.has(table)) {
+    cleaned.set(table, callApi('/api/clean', { json: { table } })
+      .then((r) => r.json())
+      .then((r) => ({ steps: r.steps, output: r.table, error: null }))
+      .catch((e) => {
+        cleaned.delete(table)
+        return { steps: [], output: null, error: e.message }
+      }))
+  }
+  return cleaned.get(table)
 }

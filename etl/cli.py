@@ -1,16 +1,4 @@
-"""CLI:
-  python -m etl.cli list
-  python -m etl.cli validate pipelines/orders_revenue.yaml
-  python -m etl.cli run pipelines/orders_revenue.yaml --tenant acme [--date 2026-11-07] [--run-id r1]
-  python -m etl.cli run-all tenants.yaml [--date ...]
 
-Giai đoạn 2 (hàng đợi + worker; cấu hình qua JOBS_DB_URL, REDIS_URL – xem etl/jobs/config.py):
-  python -m etl.cli init-db
-  python -m etl.cli submit pipelines/csv_to_parquet.yaml --tenant acme [--job-id ID] [--date ...]
-  python -m etl.cli worker [--once] [--worker-id ID]
-  python -m etl.cli job <job_id>          # trạng thái + log của job
-  python -m etl.cli dlq [--retry <job_id>]
-"""
 from __future__ import annotations
 
 import argparse
@@ -69,7 +57,9 @@ def _jobs_command(args) -> int:
     store = make_store()
     if args.cmd == "init-db":
         store.init_db()
-        print("Đã tạo bảng jobs, job_logs")
+        from etl.auth.store import AuthStore
+        AuthStore(engine=store.engine).init_db()
+        print("Đã tạo bảng jobs, job_logs, tenants, users")
         return 0
     if args.cmd == "submit":
         jid = submit_job(store, make_queue(), args.tenant, load_raw(args.pipeline), run_date=args.date,

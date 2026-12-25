@@ -29,6 +29,13 @@
 | `dtype` | object |  |  | Ép kiểu lúc đọc: {cột: kiểu pandas}. |
 | `usecols` | danh sách chuỗi |  |  | Chỉ đọc các cột này. |
 
+### `excel` – Đọc file Excel (.xlsx, .xlsm)
+
+| Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `path` | chuỗi | có |  | Đường dẫn file Excel. |
+| `sheet` | chuỗi |  |  | Tên trang tính. Bỏ trống = trang đầu tiên. |
+
 ### `json` – Đọc file JSON / JSON Lines
 
 | Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
