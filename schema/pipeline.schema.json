@@ -43,6 +43,7 @@
         "type": {
           "enum": [
             "csv",
+            "excel",
             "json",
             "sql",
             "api",
@@ -97,6 +98,42 @@
                     },
                     "minItems": 1,
                     "description": "Chỉ đọc các cột này."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "excel"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Đường dẫn file Excel."
+                  },
+                  "sheet": {
+                    "type": "string",
+                    "description": "Tên trang tính. Bỏ trống = trang đầu tiên."
                   }
                 },
                 "additionalProperties": false,

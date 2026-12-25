@@ -4,16 +4,16 @@
   "python": "3.12.3",
   "engines": {
     "pandas": {
-      "seconds": 0.0153,
+      "seconds": 0.0124,
       "output_rows": 20
     },
     "duckdb": {
-      "seconds": 0.0141,
+      "seconds": 0.0135,
       "output_rows": 20,
       "matches_pandas": true
     },
     "spark": {
-      "seconds": 5.385,
+      "seconds": 8.4091,
       "output_rows": 20,
       "matches_pandas": true,
       "master": "local[2]"

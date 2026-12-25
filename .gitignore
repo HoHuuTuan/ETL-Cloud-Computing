@@ -22,3 +22,5 @@ Thumbs.db
 
 # Logs
 *.log
+# CSDL cục bộ (chứa tài khoản người dùng)
+etl_jobs.db

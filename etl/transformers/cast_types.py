@@ -56,9 +56,9 @@ class CastTypes(Transformer):
             elif t in ("bool", "boolean"):
                 out[col] = _to_bool(s, errors)
             elif t in ("datetime", "timestamp"):
-                out[col] = pd.to_datetime(s, errors=errors)
+                out[col] = pd.to_datetime(s, errors=errors, format="mixed")
             elif t == "date":
-                out[col] = pd.to_datetime(s, errors=errors).dt.normalize()
+                out[col] = pd.to_datetime(s, errors=errors, format="mixed").dt.normalize()
             else:
                 raise ValueError(f"Kiểu không hỗ trợ: {typ}")
         return out

@@ -78,7 +78,8 @@ class Pipeline:
             pandas_max_rows=int(os.getenv("ETL_PANDAS_MAX_ROWS", "20000000")),
             duckdb_max_rows=int(os.getenv("ETL_DUCKDB_MAX_ROWS", "200000000")),
         )
-        tenant_plan = os.getenv("ETL_DEFAULT_TENANT_PLAN", "free")
+        tenant_plan = ctx.tenant_plan or router.plan_for_tenant(
+            ctx.tenant_id, os.getenv("ETL_DEFAULT_TENANT_PLAN", "free"))
         complexity = "distributed" if any(
             t.name == "aggregate" and t.params.get("salt_column") for t in self.transformers
         ) else "normal"

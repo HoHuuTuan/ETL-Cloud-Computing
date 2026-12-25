@@ -1,12 +1,4 @@
-"""HỢP ĐỒNG CẤU HÌNH PIPELINE (nguồn sự thật duy nhất).
 
-Từ SPECS này sinh ra:
-  - schema/pipeline.schema.json   (JSON Schema draft 2020-12, cho Người 3 làm form/validate ở frontend)
-  - docs/PIPELINE_CONTRACT.md     (tài liệu tham số từng module)
-  - validate_config()             (engine kiểm tra cấu hình trước khi chạy)
-Sửa/thêm module => sửa SPECS rồi chạy:  python -m etl.devtools.gen_contract
-Test sẽ báo lỗi nếu quên sinh lại hoặc SPECS lệch với registry.
-"""
 from __future__ import annotations
 
 from jsonschema import Draft202012Validator
@@ -40,6 +32,14 @@ SPECS: dict[str, dict[str, dict]] = {
                 "dtype": {"type": "object", "additionalProperties": S,
                           "description": "Ép kiểu lúc đọc: {cột: kiểu pandas}."},
                 "usecols": {**STR_LIST, "description": "Chỉ đọc các cột này."},
+            },
+        },
+        "excel": {
+            "title": "Đọc file Excel (.xlsx, .xlsm)",
+            "required": ["path"],
+            "properties": {
+                "path": {**S, "description": "Đường dẫn file Excel."},
+                "sheet": {**S, "description": "Tên trang tính. Bỏ trống = trang đầu tiên."},
             },
         },
         "json": {

@@ -18,11 +18,49 @@ services:
       MYSQL_USER: etl
       MYSQL_PASSWORD: etl_pass
       MYSQL_DATABASE: source
-    ports: ["3306:3306"]
+    ports: ["3307:3306"]
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_pass"]
       interval: 5s
       retries: 20
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: etl-backend:local
+
+    environment:
+      JOBS_DB_URL: "postgresql+psycopg2://etl:etl_pass@postgres:5432/source"
+      SOURCE_DB_URL: "postgresql+psycopg2://etl:etl_pass@postgres:5432/source"
+      REDIS_URL: "redis://redis:6379/0"
+      MINIO_ENDPOINT: "minio:9000"
+      MINIO_ACCESS_KEY: "minioadmin"
+      MINIO_SECRET_KEY: "minioadmin"
+      MINIO_SECURE: "false"
+      ETL_LOG_FORMAT: "text"
+      ETL_PANDAS_MAX_BYTES: "${ETL_PANDAS_MAX_BYTES:-1000000000}"
+      ETL_DUCKDB_MAX_BYTES: "${ETL_DUCKDB_MAX_BYTES:-10000000000}"
+      ETL_PANDAS_MAX_ROWS: "${ETL_PANDAS_MAX_ROWS:-20000000}"
+      ETL_DUCKDB_MAX_ROWS: "${ETL_DUCKDB_MAX_ROWS:-200000000}"
+      ETL_LARGE_ENGINE: "${ETL_LARGE_ENGINE:-spark}"
+      ETL_DEFAULT_TENANT_PLAN: "${ETL_DEFAULT_TENANT_PLAN:-free}"
+      ETL_TENANT_PLANS: "${ETL_TENANT_PLANS:-}"
+      ETL_BIGQUERY_PROJECT: "${ETL_BIGQUERY_PROJECT:-}"
+      ETL_BIGQUERY_DATASET: "${ETL_BIGQUERY_DATASET:-}"
+      ETL_BIGQUERY_LOCATION: "${ETL_BIGQUERY_LOCATION:-}"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+    command: ["sh", "-c", "python -m etl.cli init-db && exec python -m etl.cli worker"]
+
+    restart: unless-stopped
 
   # LƯU Ý: MinIO đã xoá image khỏi Docker Hub/Quay (09/2026) -> dùng bản fork cộng đồng pgsty/silo.
   # Cùng giao thức S3, cùng biến MINIO_ROOT_USER/PASSWORD; code Python (thư viện `minio`) không phải sửa.

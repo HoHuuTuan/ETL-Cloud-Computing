@@ -3,12 +3,10 @@ import { useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import { Button, CodeBlock, Modal, Notice, Segmented } from "../components/ui";
 import { Field, Select } from "../components/inputs";
-import DataTable from "../components/DataTable";
+import DataTable, { TYPE_LABEL } from "../components/DataTable";
 import { DatabaseForm } from "./SourcePage";
-import { useFlow, usePipeline, useStore } from "../lib/store";
-import { TYPE_LABEL, toCsv, toJson } from "../lib/engine";
-import { toXlsx } from "../lib/excel";
-import { downloadText, slugify } from "../lib/util";
+import { callApi, useFlow, usePipeline, useStore } from "../lib/store";
+import { downloadText } from "../lib/util";
 
 /** Các module trong etl/transformers, xếp theo thứ tự chạy trong requestClean (lib/store.jsx). */
 const CLEAN_STEPS = [
@@ -61,34 +59,23 @@ export default function OutputPage() {
   const cleanError = run?.error || null;
   const kind = out.kind;
 
-  const fileName = (
-    out.file.name ||
-    slugify(flow.name) ||
-    "du_lieu_sach"
-  ).replace(/\.(xlsx|csv|json|jsonl)$/i, "");
   const ext = out.file.format;
+  // Backend ghi tệp (POST /api/export) và đặt tên tệp; trình duyệt chỉ lưu tệp nhận về
   const download = async () => {
     setSaveError(null);
-    if (ext === "xlsx") {
-      setSaving(true);
-      try {
-        const blob = await toXlsx(result);
-        downloadText(`${fileName}.xlsx`, blob, blob.type);
-      } catch (e) {
-        setSaveError(e.message);
-      }
-      setSaving(false);
-      return;
+    setSaving(true);
+    try {
+      const res = await callApi("/api/export", {
+        json: { table: result, format: ext, name: out.file.name || flow.name },
+      });
+      const cd = res.headers.get("Content-Disposition") || "";
+      const name = decodeURIComponent(cd.match(/filename\*=UTF-8''([^;]+)/)?.[1] || `du_lieu_sach.${ext}`);
+      const blob = await res.blob();
+      downloadText(name, blob, blob.type);
+    } catch (e) {
+      setSaveError(e.message);
     }
-    const text =
-      out.file.format === "csv"
-        ? toCsv(result, { bom: true })
-        : toJson(result, out.file.format === "jsonl");
-    downloadText(
-      `${fileName}.${ext}`,
-      text,
-      out.file.format === "csv" ? "text/csv;charset=utf-8" : "application/json",
-    );
+    setSaving(false);
   };
 
   return (
@@ -124,7 +111,7 @@ export default function OutputPage() {
                       <input
                         className="input"
                         value={out.file.name}
-                        placeholder={slugify(flow.name) || "du_lieu_sach"}
+                        placeholder={flow.name || "du_lieu_sach"}
                         onChange={(e) =>
                           update((f) => {
                             f.output.file.name = e.target.value;
@@ -283,7 +270,7 @@ export default function OutputPage() {
       </div>
 
       <div className="page-foot">
-        <Button onClick={() => navigate("/")}>
+        <Button onClick={() => navigate("/nguon")}>
           <Icon name="chevronLeft" size={15} /> Nguồn dữ liệu
         </Button>
         <span />
@@ -305,7 +292,7 @@ export default function OutputPage() {
 function destLabel(flow) {
   const o = flow.output;
   if (o.kind === "file")
-    return `Tệp ${o.file.name || slugify(flow.name) || "du_lieu_sach"}.${o.file.format}`;
+    return `Tệp ${o.file.name || flow.name || "du_lieu_sach"}.${o.file.format}`;
   return `Bảng ${o.db.table || "…"} (${o.db.database || "CSDL"})`;
 }
 
@@ -348,7 +335,7 @@ function PushModal({ flow, datasets, steps, rows, onClose }) {
             icon="download"
             onClick={() =>
               downloadText(
-                `${slugify(flow.name) || "luong"}.job.json`,
+                "luong.job.json",
                 spec + "\n",
                 "application/json",
               )

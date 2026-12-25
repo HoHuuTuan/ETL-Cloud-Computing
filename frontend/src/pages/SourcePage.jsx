@@ -4,13 +4,12 @@ import Icon from '../components/Icon'
 import { Button, ConfirmModal, Notice, Segmented } from '../components/ui'
 import { Field, Select } from '../components/inputs'
 import DataTable from '../components/DataTable'
-import { removeDataset, useFlow, usePipeline, useStore, useTables } from '../lib/store'
+import { callApi, removeDataset, useFlow, usePipeline, useStore, useTables } from '../lib/store'
 import { putBlob } from '../lib/filestore'
-import { OLD_EXCEL } from '../lib/excel'
 import { DB_ENGINES } from '../lib/connections'
 import { cx, uid } from '../lib/util'
 
-const ACCEPT = '.xlsx,.xlsm,.csv,.txt,.tsv,.json,.jsonl,.ndjson'
+const ACCEPT = '.xlsx,.xlsm,.xls,.csv,.txt,.tsv,.json,.jsonl,.ndjson'
 export const formatSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`)
 
 export default function SourcePage() {
@@ -74,19 +73,16 @@ function FileSource() {
   const current = selected && tables[selected.id]
 
   const addBlob = async (blob, name, origin) => {
-    const ds = { id: uid('ds'), name, size: blob.size, origin, addedAt: new Date().toISOString(), options: { format: 'auto', encoding: 'auto', sep: 'auto', header: true, recordPath: '' } }
+    const ds = { id: uid('ds'), name, size: blob.size, origin, addedAt: new Date().toISOString(), options: { recordPath: '', sheet: '' } }
     await putBlob(ds.id, blob)
     dispatch({ type: 'dataset/add', dataset: ds })
     return ds
   }
+  // Kiểm tra và đọc nội dung tệp đều do backend làm (POST /api/extract); ở đây chỉ lưu tệp người dùng chọn
   const addFiles = async (files) => {
     setError(null)
-    const list = [...files].filter((f) => /\.(xlsx|xlsm|csv|txt|tsv|json|jsonl|ndjson)$/i.test(f.name))
-    if ([...files].some((f) => /\.xls$/i.test(f.name))) setError(OLD_EXCEL)
-    if (!list.length) {
-      if (![...files].some((f) => /\.xls$/i.test(f.name))) setError('Chỉ nhận tệp .xlsx, .csv, .txt, .tsv, .json, .jsonl.')
-      return
-    }
+    const list = [...files]
+    if (!list.length) return
     setBusy(true)
     try {
       let last
@@ -95,25 +91,19 @@ function FileSource() {
     } catch (e) { setError(`Không lưu được tệp: ${e.message}`) }
     setBusy(false)
   }
+  // Backend tải tệp từ địa chỉ (POST /api/fetch-url), kiểm tra địa chỉ hợp lệ và đặt tên tệp
   const fetchUrl = async () => {
     setError(null)
-    const u = url.trim().replace(/^["']|["']$/g, '')
-    if (/^[a-zA-Z]:\\|^\\\\|^\//.test(u) || u.startsWith('file:')) {
-      setError('Trình duyệt không đọc trực tiếp được đường dẫn trên ổ đĩa. Hãy dùng "Chọn tệp từ máy" hoặc một địa chỉ http(s).')
-      return
-    }
-    if (!/^https?:\/\//i.test(u)) { setError('Đường dẫn cần bắt đầu bằng http:// hoặc https://'); return }
     setBusy(true)
     try {
-      const res = await fetch(u)
-      if (!res.ok) throw new Error(`Máy chủ trả về mã ${res.status}`)
-      const blob = await res.blob()
-      const name = decodeURIComponent(new URL(u).pathname.split('/').pop() || 'du_lieu.csv')
-      const ds = await addBlob(blob, /\.[a-z]+$/i.test(name) ? name : `${name}.csv`, u)
+      const res = await callApi('/api/fetch-url', { json: { url } })
+      const cd = res.headers.get('Content-Disposition') || ''
+      const name = decodeURIComponent(cd.match(/filename\*=UTF-8''([^;]+)/)?.[1] || 'du_lieu.csv')
+      const ds = await addBlob(await res.blob(), name, url.trim())
       update((fl) => { fl.source.datasetId = ds.id })
       setUrl('')
     } catch (e) {
-      setError(e instanceof TypeError ? 'Không tải được: địa chỉ không truy cập được hoặc máy chủ không cho phép đọc từ trình duyệt (CORS).' : `Không tải được: ${e.message}`)
+      setError(e.message)
     }
     setBusy(false)
   }
@@ -186,7 +176,6 @@ function FileSource() {
       <section className="card card-grow">
         <div className="card-head">
           <h2>{selected ? selected.name : 'Xem trước'}</h2>
-          {current?.status === 'ready' && <span className="muted">{current.format === 'excel' ? 'Excel' : current.format.toUpperCase()}{current.sep ? ` · phân tách "${current.sep === '\t' ? 'Tab' : current.sep}"` : ''}</span>}
         </div>
         {current?.format === 'excel' && current.sheets.length > 1 && (
           <div className="options-row">
