@@ -3,22 +3,12 @@ import { useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import { Button, CodeBlock, Modal, Notice, Segmented } from "../components/ui";
 import { Field, Select } from "../components/inputs";
-import DataTable, { TYPE_LABEL } from "../components/DataTable";
+import { TYPE_LABEL } from "../components/DataTable";
 import { DatabaseForm } from "./SourcePage";
 import { callApi, useFlow, usePipeline, useStore } from "../lib/store";
 import { downloadText } from "../lib/util";
-
-/** Các module trong etl/transformers, xếp theo thứ tự chạy trong requestClean (lib/store.jsx). */
-const CLEAN_STEPS = [
-  ["normalize_values", "Chuẩn hoá giá trị"],
-  ["rename_columns", "Đổi tên cột"],
-  ["drop_duplicates", "Loại dòng trùng lặp"],
-  ["cast_types", "Ép kiểu dữ liệu"],
-  ["handle_nulls", "Xử lý ô trống"],
-  ["filter_rows", "Lọc dòng"],
-  ["join", "Ghép bảng"],
-  ["aggregate", "Nhóm và tổng hợp"],
-];
+import WorkflowHeader from "../components/WorkflowHeader";
+import FlowControls from "../components/FlowControls";
 const SQL_TYPE = {
   postgresql: {
     int: "BIGINT",
@@ -80,6 +70,7 @@ export default function OutputPage() {
 
   return (
     <div className="page">
+      <WorkflowHeader active={3} title="Xuất dữ liệu" description="Chọn định dạng tệp hoặc cấu hình đích để đưa dữ liệu đã làm sạch đi tiếp." actions={<FlowControls />} />
       <div className="output-layout">
         <section className="card">
           {kind === "file" && (
@@ -229,49 +220,12 @@ export default function OutputPage() {
           )}
         </section>
 
-        <section className="card summary-card">
-          <div className="card-head">
-            <h2>Các bước làm sạch</h2>
-          </div>
-          <div className="card-body">
-            <ol className="summary-flow">
-              {CLEAN_STEPS.map(([type, title]) => {
-                const done = !!run?.steps.some((s) => s.type === type);
-                return (
-                  <li
-                    key={type}
-                    className={done ? "done" : undefined}
-                    title={done ? "Đã chạy" : "Chưa chạy"}
-                  >
-                    {done ? <Icon name="check" size={16} /> : <i />}
-                    <span>{title}</span>
-                  </li>
-                );
-              })}
-            </ol>
-            {cleanError && (
-              <Notice tone="error" title="Chưa làm sạch được dữ liệu">
-                {cleanError}
-              </Notice>
-            )}
-          </div>
-        </section>
-
-        {result && (
-          <section className="card span-all">
-            <div className="card-head">
-              <h2>Dữ liệu sạch</h2>
-            </div>
-            <div className="card-body card-body-flush">
-              <DataTable table={result} maxHeight="420px" />
-            </div>
-          </section>
-        )}
+        {cleanError && <Notice tone="error" title="Chưa làm sạch được dữ liệu">{cleanError}</Notice>}
       </div>
 
       <div className="page-foot">
-        <Button onClick={() => navigate("/nguon")}>
-          <Icon name="chevronLeft" size={15} /> Nguồn dữ liệu
+        <Button onClick={() => navigate("/lam-sach")}>
+          <Icon name="chevronLeft" size={15} /> Làm sạch
         </Button>
         <span />
       </div>
@@ -302,6 +256,21 @@ export function jobSpec(flow, datasets, steps) {
     const { password, ...rest } = o;
     return rest;
   };
+  const extractorFor = (dataset) => {
+    const ext = (dataset?.name?.split(".").pop() || "csv").toLowerCase();
+    const path = dataset?.name || "";
+    if (["xlsx", "xlsm"].includes(ext)) return { type: "excel", params: { path, sheet: dataset?.options?.sheet || undefined } };
+    if (["json", "jsonl", "ndjson"].includes(ext)) {
+      return { type: "json", params: { path, lines: ext !== "json", record_path: dataset?.options?.recordPath || undefined } };
+    }
+    return { type: "csv", params: { path, sep: ext === "tsv" ? "\t" : undefined } };
+  };
+  const configuredSteps = (steps || []).map((step) => {
+    if (step.type !== "join" || !step.params?.right_dataset_id) return step;
+    const { right_dataset_id, ...params } = step.params;
+    const dataset = datasets.find((item) => item.id === right_dataset_id);
+    return { ...step, params: { ...params, right: extractorFor(dataset) } };
+  });
   const s = flow.source;
   return {
     name: flow.name,
@@ -313,7 +282,7 @@ export function jobSpec(flow, datasets, steps) {
             options: datasets.find((d) => d.id === s.datasetId)?.options,
           }
         : { type: "database", ...strip(s.db) },
-    transform: { mode: "auto", prepare: null, steps: steps || [] },
+    transform: { mode: "auto", prepare: null, steps: configuredSteps },
     destination:
       flow.output.kind === "file"
         ? { type: "file", ...flow.output.file }

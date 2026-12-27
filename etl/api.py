@@ -23,6 +23,7 @@ from etl.auth.service import (LoginRequest, RegisterRequest, TokenOut, UserOut, 
                               register_user, user_out)
 from etl.auth.store import AuthStore, get_auth_store
 from etl.core import registry
+from etl.core.autoclean import missing_fill_params, numeric_casts
 from etl.core.base import RunContext
 from etl.extractors.api_extractor import check_public_url
 
@@ -96,6 +97,14 @@ def _type_of(s: pd.Series, before: str | None) -> str:
     return "string"
 
 
+def _round_float_columns(df: pd.DataFrame, types: dict[str, str], decimals: int = 3) -> pd.DataFrame:
+    """Round every float column in the cleaned result to the requested precision."""
+    for column in df.columns:
+        if types.get(column) == "float":
+            df[column] = df[column].round(decimals)
+    return df
+
+
 def _time_format(s: pd.Series, typ: str) -> str:
     """Cột ngày, hoặc cột ngày giờ mà mọi giá trị đều lúc 00:00:00, thì chỉ ghi phần ngày."""
     if typ == "date":
@@ -151,11 +160,18 @@ def transform(req: TransformRequest):
     """Chạy lần lượt các bước lên bảng, trả về bảng kết quả."""
     df, types = _to_frame(req.table)
     ctx = RunContext(tenant_id="web")
-    for step in req.steps:
+    for configured in req.steps:
+        params = dict(configured.params)
+        # Frontend chọn một bảng đã tải lên làm vế phải của join. Chuyển wire
+        # format {columns, rows} thành DataFrame trước khi tạo transformer.
+        if configured.type == "join" and "right_table" in params:
+            params["right"] = _to_frame(params.pop("right_table"))[0]
+        step = Step(type=configured.type, params=params)
         try:
             df, types = _apply(df, types, step, ctx)
         except Exception as e:  # noqa: BLE001
             raise HTTPException(status_code=400, detail=f"{step.type}: {e}") from e
+    df = _round_float_columns(df, types)
     return {"table": _to_table(df, types)}
 
 
@@ -177,6 +193,10 @@ def clean(req: TableRequest, user: dict = Depends(current_user)):
 
     try:
         run("normalize_values", {"strip_whitespace": True, "na_values": NA_VALUES, "drop_empty_columns": list(df.columns)})
+        # Excel and mixed-content columns can arrive as text even when most
+        # values are numeric. Detect those before filling missing values.
+        for c, typ in numeric_casts(df, types).items():
+            run("cast_types", {"columns": {c: typ}, "errors": "coerce"})
         for c in [c for c, t in types.items() if t == "string"]:
             for params in ({"columns": {c: "date"}, "errors": "raise", "day_first_columns": [c]},
                            {"columns": {c: "bool"}, "errors": "raise"}):
@@ -187,7 +207,10 @@ def clean(req: TableRequest, user: dict = Depends(current_user)):
                     pass
         run("drop_duplicates", {"keep": "first"})
         if len(df.columns):
-            run("handle_nulls", {"drop_subset": list(df.columns), "drop_how": "all"})
+            fill_stat, fill = missing_fill_params(df, types)
+            run("handle_nulls", {"fill_stat": fill_stat, "fill": fill,
+                                  "drop_subset": list(df.columns), "drop_how": "all"})
+        df = _round_float_columns(df, types)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=f"Không làm sạch được dữ liệu: {e}") from e
     return {"steps": done, "table": _to_table(df, types)}

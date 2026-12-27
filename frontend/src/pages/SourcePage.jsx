@@ -8,6 +8,8 @@ import { callApi, removeDataset, useFlow, usePipeline, useStore, useTables } fro
 import { putBlob } from '../lib/filestore'
 import { DB_ENGINES } from '../lib/connections'
 import { cx, uid } from '../lib/util'
+import WorkflowHeader from '../components/WorkflowHeader'
+import FlowControls from '../components/FlowControls'
 
 const ACCEPT = '.xlsx,.xlsm,.xls,.csv,.txt,.tsv,.json,.jsonl,.ndjson'
 export const formatSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`)
@@ -28,7 +30,7 @@ export default function SourcePage() {
     if (done) {
       if (run?.error) { setRunError(run.error); setProgress(null); return undefined }
       if (progress < 100) { setProgress(100); return undefined }
-      const t = setTimeout(() => navigate('/xuat'), 300)
+      const t = setTimeout(() => navigate('/lam-sach'), 300)
       return () => clearTimeout(t)
     }
     const t = setTimeout(() => setProgress((p) => p + (90 - p) * 0.08), 120)
@@ -37,6 +39,7 @@ export default function SourcePage() {
 
   return (
     <div className="page">
+      <WorkflowHeader active={1} title="Bắt đầu với dữ liệu của bạn" description="Tải tệp lên hoặc kết nối nguồn dữ liệu để bắt đầu quy trình làm sạch." actions={<FlowControls />} />
       {kind === 'file' && <FileSource />}
       {kind === 'database' && <DatabaseSource />}
 
@@ -59,7 +62,7 @@ export default function SourcePage() {
 /* ---------------- tệp ---------------- */
 
 function FileSource() {
-  const { state, dispatch } = useStore()
+  const { state, dispatch, accountId } = useStore()
   const [flow, update] = useFlow()
   const [mode, setMode] = useState('upload')
   const [busy, setBusy] = useState(false)
@@ -74,7 +77,7 @@ function FileSource() {
 
   const addBlob = async (blob, name, origin) => {
     const ds = { id: uid('ds'), name, size: blob.size, origin, addedAt: new Date().toISOString(), options: { recordPath: '', sheet: '' } }
-    await putBlob(ds.id, blob)
+    await putBlob(`${accountId}:${ds.id}`, blob)
     dispatch({ type: 'dataset/add', dataset: ds })
     return ds
   }
@@ -199,7 +202,7 @@ function FileSource() {
 
       {removing && (
         <ConfirmModal title={`Xoá ${removing.name}?`} danger confirmLabel="Xoá" onClose={() => setRemoving(null)}
-          onConfirm={() => removeDataset(dispatch, removing.id)}>
+          onConfirm={() => removeDataset(dispatch, removing.id, accountId)}>
           Tệp sẽ bị xoá khỏi trình duyệt. Các luồng đang dùng tệp này sẽ cần chọn lại nguồn.
         </ConfirmModal>
       )}

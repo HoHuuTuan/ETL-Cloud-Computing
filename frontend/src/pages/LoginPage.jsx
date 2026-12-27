@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Field } from "../components/inputs";
 import { Notice } from "../components/ui";
-import { login } from "../lib/auth";
+import { login, saveBrowserCredential } from "../lib/auth";
+import Icon from "../components/Icon";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -13,6 +14,7 @@ export default function LoginPage() {
   async function onSubmit(e) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const formElement = e.currentTarget;
     setError("");
     setLoading(true);
     try {
@@ -20,8 +22,11 @@ export default function LoginPage() {
       await login({
         email: form.get("email"),
         password: form.get("password"),
-        remember: form.get("remember") === "on",
       });
+      if (form.get("savePassword") === "on") {
+        // Lưu qua password manager của trình duyệt, không đưa mật khẩu vào localStorage.
+        try { await saveBrowserCredential(formElement); } catch { /* không cản trở đăng nhập nếu browser từ chối */ }
+      }
       // quay lại trang đang định mở trước khi bị chuyển sang đăng nhập (nếu có)
       navigate(location.state?.from || "/nguon", { replace: true });
     } catch (err) {
@@ -33,18 +38,20 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <h1 className="auth-title">Đăng nhập</h1>
+        <div className="auth-brand"><span className="auth-logo"><Icon name="layers" size={19} strokeWidth={2} /></span><span>ETL Studio</span></div>
+        <h1 className="auth-title">Chào mừng trở lại</h1>
+        <p className="auth-subtitle">Đăng nhập để tiếp tục làm việc với dữ liệu của bạn.</p>
 
         {error && <Notice tone="error" title={error} />}
 
-        <form className="auth-form" onSubmit={onSubmit} noValidate>
+        <form className="auth-form" id="login-form" onSubmit={onSubmit} noValidate>
           <Field label="Email">
             <input
               className="input"
               type="email"
               name="email"
               placeholder="ban@congty.com"
-              autoComplete="email"
+              autoComplete="username"
             />
           </Field>
 
@@ -58,10 +65,10 @@ export default function LoginPage() {
             />
           </Field>
 
-          <div className="auth-row">
+          <div className="auth-options">
             <label className="check auth-check">
-              <input type="checkbox" name="remember" />
-              <span>Ghi nhớ đăng nhập</span>
+              <input type="checkbox" name="savePassword" />
+              <span>Lưu mật khẩu trên trình duyệt</span>
             </label>
             <a href="#" className="auth-link">
               Quên mật khẩu?

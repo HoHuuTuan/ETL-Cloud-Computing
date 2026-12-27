@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Field } from "../components/inputs";
 import { Notice } from "../components/ui";
 import { register } from "../lib/auth";
+import Icon from "../components/Icon";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -33,7 +34,9 @@ export default function RegisterPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <h1 className="auth-title">Tạo tài khoản</h1>
+        <div className="auth-brand"><span className="auth-logo"><Icon name="layers" size={19} strokeWidth={2} /></span><span>ETL Studio</span></div>
+        <h1 className="auth-title">Tạo không gian làm việc</h1>
+        <p className="auth-subtitle">Bắt đầu biến dữ liệu thô thành dữ liệu sẵn sàng sử dụng.</p>
 
         {error && <Notice tone="error" title={error} />}
 

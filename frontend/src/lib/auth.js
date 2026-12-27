@@ -37,6 +37,14 @@ export async function login(fields) {
   return data.user;
 }
 
+/** Ask the browser's password manager to save credentials; never store the password in app storage. */
+export async function saveBrowserCredential(form) {
+  const Credential = window.PasswordCredential;
+  if (!Credential || !navigator.credentials?.store) return false;
+  await navigator.credentials.store(new Credential(form));
+  return true;
+}
+
 export async function register(fields) {
   const data = await call("/api/auth/register", {
     method: "POST",

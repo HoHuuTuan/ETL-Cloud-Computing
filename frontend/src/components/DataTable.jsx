@@ -18,6 +18,7 @@ const TYPE_SHORT = {
   datetime: "Giờ",
   date: "Ngày",
 };
+const FLOAT_FORMAT = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 });
 
 export default function DataTable({
   table,
@@ -99,7 +100,7 @@ export default function DataTable({
                         highlight.includes(c.name) && "hl",
                       )}
                     >
-                      {empty ? "trống" : String(v)}
+                      {empty ? "trống" : c.type === "float" && Number.isFinite(Number(v)) ? FLOAT_FORMAT.format(Number(v)) : String(v)}
                     </td>
                   );
                 })}
