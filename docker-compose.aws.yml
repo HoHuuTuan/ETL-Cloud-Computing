@@ -1,0 +1,75 @@
+x-etl-env: &etl-env
+  JOBS_DB_URL: "postgresql+psycopg2://etl:${POSTGRES_PASSWORD:?Missing password}@postgres:5432/source"
+  SOURCE_DB_URL: "postgresql+psycopg2://etl:${POSTGRES_PASSWORD:?Missing password}@postgres:5432/source"
+  REDIS_URL: "redis://redis:6379/0"
+  MINIO_ENDPOINT: "minio:9000"
+  MINIO_ACCESS_KEY: "${MINIO_ROOT_USER:?Missing user}"
+  MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD:?Missing password}"
+  MINIO_SECURE: "false"
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Missing password}"
+    ports: !reset []
+    restart: unless-stopped
+
+  mysql:
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Missing password}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Missing password}"
+    ports: !reset []
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+
+  minio:
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Missing user}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Missing password}"
+    ports: !reset []
+    restart: unless-stopped
+
+  worker:
+    environment:
+      <<: *etl-env
+    restart: unless-stopped
+
+  api:
+    extends:
+      file: docker-compose.yml
+      service: worker
+    environment:
+      <<: *etl-env
+      AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:?Missing JWT Secret}"
+    command:
+      - python
+      - -m
+      - uvicorn
+      - etl.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: etl-frontend:aws
+    ports:
+      - "80:80"
+    volumes:
+      - ./frontend/nginx.aws.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+    restart: unless-stopped
