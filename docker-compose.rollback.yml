@@ -1,0 +1,9 @@
+services:
+  api:
+    image: etl-backend:rollback-day6
+
+  worker:
+    image: etl-worker:rollback-day6
+
+  frontend:
+    image: etl-frontend:rollback-day6

@@ -1,0 +1,9 @@
+services:
+  api:
+    image: etl-backend:stable-day6
+
+  worker:
+    image: etl-worker:stable-day6
+
+  frontend:
+    image: etl-frontend:stable-day6
