@@ -6,10 +6,10 @@ from etl.core.base import Extractor, Loader, Transformer, RunContext
 
 def test_all_builtin_modules_registered():
     av = registry.available()
-    assert av["extractor"] == ["api", "csv", "excel", "json", "minio", "sql"]
+    assert av["extractor"] == ["api", "csv", "excel", "json", "minio", "s3_csv", "sql"]
     assert av["transformer"] == ["aggregate", "cast_types", "drop_duplicates", "filter_rows",
                                  "handle_nulls", "join", "normalize_values", "rename_columns"]
-    assert av["loader"] == ["parquet_minio"]
+    assert av["loader"] == ["parquet_minio", "parquet_s3"]
 
 
 def test_every_module_shares_the_same_interface():

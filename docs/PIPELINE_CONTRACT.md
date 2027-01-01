@@ -70,6 +70,16 @@
 | `max_retries` | integer |  | `3` | Thử lại khi 429/5xx/lỗi mạng. |
 | `backoff` | number |  | `1.0` | Giây chờ ban đầu, nhân đôi mỗi lần. |
 
+### `s3_csv` – Read CSV from Amazon S3
+
+| Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `bucket` | chuỗi | có |  |  |
+| `key` | chuỗi | có |  |  |
+| `region` | chuỗi |  | `'us-east-1'` |  |
+| `sep` | chuỗi |  | `','` |  |
+| `encoding` | chuỗi |  | `'utf-8'` |  |
+
 ### `minio` – Đọc 1 object từ MinIO/S3
 
 | Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
@@ -156,6 +166,16 @@ Ràng buộc thêm: cần `on`, **hoặc** cả `left_on` và `right_on`.
 Ràng buộc thêm: cần `on`, **hoặc** cả `left_on` và `right_on`.
 
 ## Load (`load.type`)
+
+### `parquet_s3` – Write Parquet to Amazon S3
+
+| Tham số | Kiểu | Bắt buộc | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `bucket` | chuỗi | có |  |  |
+| `region` | chuỗi |  | `'us-east-1'` |  |
+| `dataset` | chuỗi |  | `'data'` |  |
+| `prefix` | chuỗi |  | `'curated'` |  |
+| `compression` | `snappy` \| `gzip` \| `brotli` \| `zstd` \| `lz4` |  | `'snappy'` |  |
 
 ### `parquet_minio` – Ghi Parquet vào MinIO/S3 theo tenant_id/năm/tháng/ngày
 
