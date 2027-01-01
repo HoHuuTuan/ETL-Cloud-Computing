@@ -47,6 +47,7 @@
             "json",
             "sql",
             "api",
+            "s3_csv",
             "minio"
           ]
         },
@@ -360,6 +361,55 @@
                 "additionalProperties": false,
                 "required": [
                   "url"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "s3_csv"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "bucket": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "region": {
+                    "type": "string",
+                    "default": "us-east-1"
+                  },
+                  "sep": {
+                    "type": "string",
+                    "default": ","
+                  },
+                  "encoding": {
+                    "type": "string",
+                    "default": "utf-8"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "bucket",
+                  "key"
                 ]
               }
             },
@@ -1029,6 +1079,7 @@
       "properties": {
         "type": {
           "enum": [
+            "parquet_s3",
             "parquet_minio"
           ]
         },
@@ -1037,6 +1088,62 @@
         }
       },
       "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "parquet_s3"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "bucket": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "region": {
+                    "type": "string",
+                    "default": "us-east-1"
+                  },
+                  "dataset": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+                    "default": "data"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_/-]*$",
+                    "default": "curated"
+                  },
+                  "compression": {
+                    "enum": [
+                      "snappy",
+                      "gzip",
+                      "brotli",
+                      "zstd",
+                      "lz4"
+                    ],
+                    "default": "snappy"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "bucket"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
         {
           "if": {
             "required": [

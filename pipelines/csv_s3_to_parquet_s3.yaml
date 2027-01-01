@@ -1,0 +1,27 @@
+version: 1
+name: csv_s3_to_parquet_s3
+
+extract:
+  type: s3_csv
+  params:
+    bucket: etl-cloud-computing
+    key: "raw/{{tenant_id}}/{{tenant_id}}_orders.csv"
+    region: us-east-1
+
+transform:
+  - type: drop_duplicates
+
+  - type: cast_types
+    params:
+      columns:
+        amount: float
+      errors: coerce
+
+load:
+  type: parquet_s3
+  params:
+    bucket: etl-cloud-computing
+    prefix: curated
+    dataset: orders_clean
+    region: us-east-1
+    compression: snappy

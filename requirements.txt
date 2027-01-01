@@ -18,3 +18,7 @@ uvicorn>=0.27
 python-multipart>=0.0.9  # nhận tệp tải lên (POST /api/extract)
 openpyxl>=3.1  # đọc / ghi Excel .xlsx (extractor excel, POST /api/export)
 PyJWT>=2.8            # token đăng nhập (etl/auth)
+
+boto3>=1.34,<2
+
+httpx2  # FastAPI TestClient

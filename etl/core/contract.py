@@ -92,6 +92,17 @@ SPECS: dict[str, dict[str, dict]] = {
                 "backoff": {"type": "number", "minimum": 0, "default": 1.0, "description": "Giây chờ ban đầu, nhân đôi mỗi lần."},
             },
         },
+        "s3_csv": {
+            "title": "Read CSV from Amazon S3",
+            "required": ["bucket", "key"],
+            "properties": {
+                "bucket": {**S, "minLength": 1},
+                "key": {**S, "minLength": 1},
+                "region": {**S, "default": "us-east-1"},
+                "sep": {**S, "default": ","},
+                "encoding": {**S, "default": "utf-8"},
+            },
+        },
         "minio": {
             "title": "Đọc 1 object từ MinIO/S3",
             "required": ["bucket", "object_name"],
@@ -215,6 +226,28 @@ SPECS: dict[str, dict[str, dict]] = {
         },
     },
     "loader": {
+        "parquet_s3": {
+            "title": "Write Parquet to Amazon S3",
+            "required": ["bucket"],
+            "properties": {
+                "bucket": {**S, "minLength": 1},
+                "region": {**S, "default": "us-east-1"},
+                "dataset": {
+                    **S,
+                    "pattern": r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+                    "default": "data",
+                },
+                "prefix": {
+                    **S,
+                    "pattern": r"^[A-Za-z0-9_/-]*$",
+                    "default": "curated",
+                },
+                "compression": {
+                    "enum": ["snappy", "gzip", "brotli", "zstd", "lz4"],
+                    "default": "snappy",
+                },
+            },
+        },
         "parquet_minio": {
             "title": "Ghi Parquet vào MinIO/S3 theo tenant_id/năm/tháng/ngày",
             "required": ["bucket"],
