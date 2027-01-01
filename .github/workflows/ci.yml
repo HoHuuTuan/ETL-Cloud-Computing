@@ -1,0 +1,59 @@
+name: ETL Cloud CI
+
+on:
+  push:
+    branches:
+      - production
+      - main
+
+  pull_request:
+    branches:
+      - main
+      - production
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test ETL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check Docker environment
+        run: |
+          docker --version
+          docker compose version
+
+      - name: Build Backend Docker Image
+        run: |
+          docker build -t etl-backend:ci .
+
+      - name: Run Python Unit Tests
+        run: |
+          docker run --rm \
+            --network none \
+            -v "$PWD:/app:ro" \
+            -w /app \
+            etl-backend:ci \
+            python -m pytest -q -p no:cacheprovider
+
+      - name: Build Frontend Docker Image
+        run: |
+          docker build -t etl-frontend:ci ./frontend
+
+      - name: Verify Docker Images
+        run: |
+          docker image inspect etl-backend:ci > /dev/null
+          docker image inspect etl-frontend:ci > /dev/null
+          docker images
+
+      - name: CI Completed
+        run: |
+          echo "All CI checks passed"
